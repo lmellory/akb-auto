@@ -94,10 +94,14 @@ export default function App() {
   const loadCatalog = useCallback(async () => {
     setLoadError(null);
     try {
-     const res = await fetch('/akb/catalog.json');
+     const res = await fetch('./akb/catalog.json');
 if (!res.ok) throw new Error(`HTTP ${res.status}`);
 const json: CatalogDataset = await res.json();
-setDataset(json);
+const resolvedMedia: Record<string, string> = {};
+for (const [id, src] of Object.entries(json.media || {})) {
+  resolvedMedia[id] = src.replace(/^\/+/, './');
+}
+setDataset({ ...json, media: resolvedMedia });
 
       // Hydrate persisted cart & garage against real catalog IDs
       const validIds = new Set(json.products.map((p) => p.id));
