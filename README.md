@@ -1,20 +1,19 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# AKB — сайт магазина
 
-# Run and deploy your AI Studio app
+React + TypeScript + Vite. Актуальный интерфейс находится в `src/`, каталог и фотографии — в `public/akb/`, двигатели — в `public/assets/vehicles/`.
 
-This contains everything you need to run your app locally.
+## Запуск
 
-View your app in AI Studio: https://ai.studio/apps/fc2e2108-758f-4a0b-962b-c9749fbace5f
+Node.js 24 или новее: `corepack pnpm install --frozen-lockfile`, затем `pnpm dev`. Проверки: `pnpm typecheck`, `pnpm test`, `pnpm build`. Просмотр сборки: `pnpm preview`. Vercel использует `vercel.json`.
 
-## Run Locally
+## Что работает
 
-**Prerequisites:**  Node.js
+Каталог 573 позиций, 300 проверенных фото, фильтры в URL, карточки, локальный список деталей с восстановлением, гараж и выбор двигателя. PWA устанавливается через браузер; сборка автоматически создаёт service worker для React, каталога и локальных шрифтов. Изображения и модификации кэшируются после просмотра.
 
+## Подключения
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Список деталей — локальный черновик: сайт его не отправляет, оплату не принимает и товар не резервирует. Кнопка подготовки черновика не создаёт заказ и не очищает список. Для заказа позвоните в магазин.
+
+Вход по Google/WebSMS, сервер заказов и синхронизация учёта не подключены. Для них нужны данные поставщиков сервисов и учётной системы магазина. Выбор автомобиля не подтверждает применимость деталей: необходим лицензированный каталог совместимости.
+
+Старая версия HTML/JS сохранена в public для истории и входных страниц. Её Python-сборщик не используется для React-релиза. Источники фото и реестр утверждения — в content/.

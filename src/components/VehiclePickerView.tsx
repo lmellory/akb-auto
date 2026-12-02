@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Car, Check, Search, Trash2 } from 'lucide-react';
-import type { CarMake, GarageCar } from '../types/akb';
+import type { CarMake, GarageCar, VehicleVariant } from '../types/akb';
 import { getModelYears, modelMatchesYear } from '../utils/catalogFilter';
 
 interface VehiclePickerViewProps {
@@ -69,6 +69,25 @@ export function VehiclePickerView({
     [filteredModels, selectedModelPath],
   );
 
+  const [variants,setVariants]=useState<VehicleVariant[]>([]);
+  const [variantId,setVariantId]=useState('');
+  const [variantError,setVariantError]=useState('');
+  const [loadingVariants,setLoadingVariants]=useState(false);
+  const [retry,setRetry]=useState(0);
+  useEffect(()=>{
+    setVariants([]);setVariantId('');setVariantError('');
+    const modelId=activeModel?.path.match(/\/model\/(\d+)/)?.[1];
+    if(!modelId){setLoadingVariants(false);return;}
+    const controller=new AbortController();setLoadingVariants(true);
+    fetch('/assets/vehicles/'+modelId+'.json',{signal:controller.signal}).then(async response=>{
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const data=await response.json();if(!Array.isArray(data.variants))throw new Error('Invalid variants');
+      if(!controller.signal.aborted)setVariants(data.variants.filter((v:VehicleVariant)=>modelMatchesYear({name:v.name,path:v.path,years:v.years},selectedYear)));
+    }).catch(error=>{if(error.name!=='AbortError')setVariantError('Не удалось загрузить двигатели. Проверьте подключение и повторите.');}).finally(()=>{if(!controller.signal.aborted)setLoadingVariants(false);});
+    return ()=>controller.abort();
+  },[activeModel,selectedYear,retry]);
+  const activeVariant=variants.find(v=>v.id===variantId);
+
   const handleSelectBrand = (name: string) => {
     setSelectedBrandName(name);
     setSelectedYear('');
@@ -77,13 +96,15 @@ export function VehiclePickerView({
   };
 
   const handleSave = () => {
-    if (!selectedMake || !activeModel) return;
+    if (!selectedMake || !activeModel || !activeVariant) return;
     const car: GarageCar = {
-      id: `${selectedMake.name}|${activeModel.path}|${selectedYear}`,
+      id: `${selectedMake.name}|${activeModel.path}|${selectedYear}|${activeVariant.id}`,
       brand: selectedMake.name,
       modelName: activeModel.name,
       modelPath: activeModel.path,
       year: selectedYear,
+      variantId:activeVariant.id,
+      variantName:activeVariant.motor,
     };
     onSaveCar(car);
     setSavedNotice(true);
@@ -100,9 +121,9 @@ export function VehiclePickerView({
           Моё авто и гараж
         </h1>
         <p className="text-sm text-slate-500 mt-1 max-w-2xl">
-          Выберите марку, год выпуска и модель из базы ({cars.length} марок).
+          Выберите марку, год, модель и двигатель из базы ({cars.length} марок).
           Сохранённый автомобиль автоматически подставится в ваш список заказа
-          для точной проверки совместимости у консультанта.
+          для сверки у консультанта. Каталог пока не фильтрует детали по совместимости.
         </p>
       </div>
 
@@ -135,6 +156,7 @@ export function VehiclePickerView({
                   <p className="text-sm font-semibold truncate mt-0.5">
                     {car.modelName}
                   </p>
+                  {car.variantName && <p className="text-xs mt-1">{car.variantName}</p>}
                   {car.year && (
                     <p className="text-xs font-mono-num opacity-70 mt-1">
                       {car.year} г.
@@ -295,10 +317,11 @@ export function VehiclePickerView({
             </div>
           </div>
 
+          <div><label htmlFor="vehicle-variant-select" className="block text-xs font-medium text-slate-500 mb-1.5">3. Модификация и двигатель</label><select id="vehicle-variant-select" className="w-full h-11 px-3 rounded-lg bg-[#F6F7F9] border border-slate-200 text-sm" value={variantId} disabled={!activeModel||loadingVariants||!variants.length} onChange={e=>setVariantId(e.target.value)}><option value="">{loadingVariants?'Загрузка двигателей…':!activeModel?'Сначала выберите модель':variantError?'Данные недоступны':!variants.length?'Нет данных для выбранного года':'Выберите модификацию'}</option>{variants.map(v=><option key={v.id} value={v.id}>{v.name} · {v.motor} · {v.years}</option>)}</select>{variantError&&<p role="alert" className="text-sm text-red-700 mt-2">{variantError} <button className="underline cursor-pointer" onClick={()=>setRetry(x=>x+1)}>Повторить</button></p>}</div>
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"
-              disabled={!activeModel}
+              disabled={!activeVariant}
               onClick={handleSave}
               className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors cursor-pointer"
             >
@@ -316,7 +339,7 @@ export function VehiclePickerView({
           {/* Direct category shortcuts for the chosen car */}
           <div className="pt-5 border-t border-slate-100 space-y-3">
             <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-              Подобрать расходники для автомобиля
+              Открыть категории товаров
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {[

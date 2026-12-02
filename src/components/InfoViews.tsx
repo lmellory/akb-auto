@@ -176,19 +176,19 @@ export function ContactsView() {
         </div>
       </div>
 
-      {/* Architectural storefront visual */}
+      {/* Store illustration is explicitly marked, not presented as a real facade. */}
       <div className="rounded-2xl overflow-hidden border border-slate-200/85 bg-white grid grid-cols-1 md:grid-cols-12 items-center">
         <div className="md:col-span-7 aspect-[16/9] bg-slate-100 overflow-hidden">
           <img
             src={GENERATED_IMAGES.storeFacade}
-            alt="Магазин автозапчастей и аккумуляторов AKB"
+            alt="Иллюстрация магазина автозапчастей"
             referrerPolicy="no-referrer"
             className="w-full h-full object-cover"
           />
         </div>
         <div className="md:col-span-5 p-6 sm:p-8 space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            На месте в магазине
+            Магазин в Тирасполе · изображение — иллюстрация
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111318]">
             Подбор на месте и проверка совместимости
@@ -217,11 +217,12 @@ export function BrandArticleView({
     bosch: 'BOSCH',
     optima: 'Optima',
     shell: 'Shell',
-    febi: 'FEBI',
+    febi: 'FEBI BILSTEIN',
     elring: 'Elring',
     blueprint: 'Blue Print',
   };
   const brandFilterName = brandQueryMap[slug.toLowerCase()];
+  if(!article)return <section className="p-8"><h1 className="text-3xl font-bold">Материал не найден</h1><button className="akb-button mt-4" onClick={()=>onNavigate('/catalog')}>Открыть каталог</button></section>;
 
   return (
     <div className="max-w-[920px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-6">

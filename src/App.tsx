@@ -1,3 +1,4 @@
+import { catalogPath, readFilters } from './utils/routing';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type {
@@ -50,6 +51,7 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (parts.length === 0) {
     return { view: 'home', category: '', productId: '', articleSlug: '' };
   }
+  if(parts[0]==='account') return {view:'account',category:'',productId:'',articleSlug:''};
   if (parts[0] === 'catalog') {
     return { view: 'catalog', category: parts[1] || '', productId: '', articleSlug: '' };
   }
@@ -71,26 +73,16 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (parts[0] === 'article' && parts[1]) {
     return { view: 'article', category: '', productId: '', articleSlug: parts[1] };
   }
-  return { view: 'home', category: '', productId: '', articleSlug: '' };
+  return { view: 'notfound', category: '', productId: '', articleSlug: '' };
 }
 
 export default function App() {
   const [dataset, setDataset] = useState<CatalogDataset | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [route, setRoute] = useState<ParsedRoute>(() =>
-    parseHashRoute(window.location.hash),
+    parseHashRoute(window.location.hash || (['/','/index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname)),
   );
-  const [filters, setFilters] = useState<CatalogFilters>({
-    q: '',
-    brand: '',
-    sort: 'default',
-    capacityBucket: '',
-    polarity: '',
-    technology: '',
-    oilGroup: '',
-    oilVolume: '',
-    page: 1,
-  });
+  const [filters, setFilters] = useState<CatalogFilters>(() => readFilters(window.location.hash));
   const [cart, setCart] = useState<CartItem[]>([]);
   const [garage, setGarage] = useState<GarageCar[]>([]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
@@ -134,7 +126,10 @@ export default function App() {
 
   useEffect(() => {
     const onHashChange = () => {
-      setRoute(parseHashRoute(window.location.hash));
+      const nextRoute=parseHashRoute(window.location.hash || (['/','/index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname));
+      setRoute(nextRoute);
+      if(nextRoute.view==='catalog')setFilters(readFilters(window.location.hash));
+      setCartDrawerOpen(false);
       window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     };
     window.addEventListener('hashchange', onHashChange);
@@ -237,65 +232,13 @@ export default function App() {
     }
   }, []);
 
-  const handleSearchSubmit = useCallback(
-    (query: string) => {
-      setFilters((prev) => ({ ...prev, q: query, page: 1 }));
-      if (route.view !== 'catalog') {
-        navigate('/catalog');
-      }
-    },
-    [navigate, route.view],
-  );
-
-  const handleSelectCategory = useCallback(
-    (categoryId: string) => {
-      setFilters((prev) => ({
-        ...prev,
-        brand: '',
-        capacityBucket: '',
-        polarity: '',
-        technology: '',
-        oilGroup: '',
-        oilVolume: '',
-        page: 1,
-      }));
-      navigate(categoryId ? `/catalog/${categoryId}` : '/catalog');
-    },
-    [navigate],
-  );
-
-  const handleQuickBatteryFilter = useCallback(
-    (params: { capacityBucket?: string; technology?: string }) => {
-      setFilters({
-        q: '',
-        brand: '',
-        sort: 'default',
-        capacityBucket: (params.capacityBucket || '') as CapacityBucket | '',
-        polarity: '',
-        technology: (params.technology || '') as BatteryTech | '',
-        oilGroup: '',
-        oilVolume: '',
-        page: 1,
-      });
-      navigate('/catalog/batteries');
-    },
-    [navigate],
-  );
-
-  const handleResetFilters = useCallback(() => {
-    setFilters({
-      q: '',
-      brand: '',
-      sort: 'default',
-      capacityBucket: '',
-      polarity: '',
-      technology: '',
-      oilGroup: '',
-      oilVolume: '',
-      page: 1,
-    });
-  }, []);
-
+  const applyCatalog = useCallback((category: string, next: CatalogFilters) => {
+    setFilters(next);navigate(catalogPath(category,next));
+  },[navigate]);
+  const handleSearchSubmit = useCallback((q:string)=>applyCatalog('',{...readFilters(''),q,page:1}),[applyCatalog]);
+  const handleSelectCategory = useCallback((category:string)=>applyCatalog(category,readFilters('')),[applyCatalog]);
+  const handleQuickBatteryFilter = useCallback((params:{capacityBucket?:string;technology?:string})=>applyCatalog('batteries',{...readFilters(''),...params} as CatalogFilters),[applyCatalog]);
+  const handleResetFilters = useCallback(()=>applyCatalog(route.category,readFilters('')),[applyCatalog,route.category]);
   const handleAddToCartWithQty = useCallback((product: EnrichedProduct, qty = 1) => {
     setCart((prev) => {
       const existing = prev.find((item) => item.id === product.id);
@@ -349,11 +292,10 @@ export default function App() {
     if (!toast?.undoItem) return;
     const itemToRestore = toast.undoItem;
     setCart((prev) => {
-      if (prev.some((i) => i.id === itemToRestore.id)) return prev;
-      return [...prev, itemToRestore];
+      return normalizeCartItems([...prev,itemToRestore],new Set(productMap.keys()));
     });
     setToast(null);
-  }, [toast]);
+  }, [toast, productMap]);
 
   const handleSaveCar = useCallback((car: GarageCar) => {
     setGarage((prev) => addCarToGarage(prev, car));
@@ -364,23 +306,7 @@ export default function App() {
     setGarage((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
-  const handleFilterBrandFromArticle = useCallback(
-    (brandName: string) => {
-      setFilters({
-        q: '',
-        brand: brandName,
-        sort: 'default',
-        capacityBucket: '',
-        polarity: '',
-        technology: '',
-        oilGroup: '',
-        oilVolume: '',
-        page: 1,
-      });
-      navigate('/catalog');
-    },
-    [navigate],
-  );
+  const handleFilterBrandFromArticle = useCallback((brand:string)=>applyCatalog('',{...readFilters(''),brand}),[applyCatalog]);
 
   const catalogResult = useMemo(
     () =>
@@ -390,6 +316,11 @@ export default function App() {
       }),
     [enrichedProducts, filters, route.category],
   );
+
+  useEffect(()=>{
+    const title=route.view==='catalog'?(dataset?.categories.find(c=>c.id===route.category)?.name||'Каталог'):route.view==='product'?(productMap.get(route.productId)?.displayTitle||'Товар не найден'):route.view==='article'?(dataset?.pages['/article/'+route.articleSlug]?.title||'Бренд не найден'):({home:'Автозапчасти в Тирасполе',tecdoc:'Моё авто',cart:'Список деталей',contacts:'Контакты',delivery:'Доставка и оплата',account:'Личный кабинет',notfound:'Страница не найдена'}[route.view]||'AKB');
+    document.title=title+' — AKB';
+  },[route,dataset,productMap]);
 
   const activeProduct =
     route.view === 'product' ? productMap.get(route.productId) ?? null : null;
@@ -427,7 +358,7 @@ export default function App() {
         onOpenCartDrawer={() => setCartDrawerOpen(true)}
       />
 
-      <main id="main-content" className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1">
         {loadError ? (
           <div className="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
             <h1 className="font-display text-3xl font-bold text-[#111318]">
@@ -473,7 +404,7 @@ export default function App() {
             cartQuantities={cartQuantities}
             activeCar={garage[0] ?? null}
             onUpdateFilters={(patch) =>
-              setFilters((prev) => ({ ...prev, ...patch }))
+              applyCatalog(route.category,{...filters,...patch,page:patch.page ?? 1})
             }
             onResetFilters={handleResetFilters}
             onSelectCategory={handleSelectCategory}
@@ -518,16 +449,10 @@ export default function App() {
             onNavigate={navigate}
             onFilterBrand={handleFilterBrandFromArticle}
           />
+        ) : route.view === 'account' ? (
+          <section className="max-w-xl mx-auto p-8 space-y-4"><h1 className="text-3xl font-bold">Личный кабинет</h1><p>Вход по телефону и Google пока не подключён. Можно пользоваться каталогом без регистрации.</p><button className="akb-button" onClick={()=>navigate('/catalog')}>Открыть каталог</button></section>
         ) : (
-          <HomeView
-            categories={dataset.categories}
-            categoryCounts={categoryCounts}
-            featuredBatteries={featuredBatteries}
-            cartQuantities={cartQuantities}
-            onNavigate={navigate}
-            onQuickBatteryFilter={handleQuickBatteryFilter}
-            onAddToCart={handleAddToCart}
-          />
+          <section className="max-w-xl mx-auto p-8 space-y-4"><h1 className="text-3xl font-bold">Страница не найдена</h1><p>Проверьте адрес или откройте каталог.</p><button className="akb-button" onClick={()=>navigate('/catalog')}>Перейти в каталог</button></section>
         )}
       </main>
 

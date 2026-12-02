@@ -58,12 +58,16 @@ export interface CarMake {
   models: CarModel[];
 }
 
+export interface VehicleVariant {id:string;name:string;years:string;motor:string;path:string;}
+
 export interface GarageCar {
   id: string;
   brand: string;
   modelName: string;
   modelPath: string;
   year: string;
+  variantId?: string;
+  variantName?: string;
 }
 
 export interface CartItem {

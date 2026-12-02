@@ -117,7 +117,8 @@ export function filterCatalogProducts(
     return a.displayTitle.localeCompare(b.displayTitle, 'ru');
   });
 
-  const pageSize = filters.pageSize ?? 24;
+  const requestedSize = Number(filters.pageSize);
+  const pageSize = Number.isFinite(requestedSize) && requestedSize >= 1 ? Math.min(100, Math.floor(requestedSize)) : 24;
   const total = sorted.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const page = Math.min(pages, Math.max(1, Math.floor(Number(filters.page) || 1)));
@@ -146,7 +147,7 @@ export function normalizeCartItems(raw: unknown, validIds: Set<string>): CartIte
   return [...map.entries()].map(([id, quantity]) => ({ id, quantity }));
 }
 
-export function getModelYears(models: CarModel[], currentYear = 2026): number[] {
+export function getModelYears(models: CarModel[], currentYear = new Date().getFullYear()): number[] {
   const years = new Set<number>();
   for (const m of models) {
     if (Array.isArray(m.availableYears) && m.availableYears.length > 0) {
@@ -199,7 +200,8 @@ export function normalizeGarageList(raw: unknown, cars: CarMake[]): GarageCar[] 
     const model = make?.models.find((m) => m.path === rec.modelPath);
     if (!make || !model) continue;
     const year = rec.year && /^\d{4}$/.test(rec.year) ? rec.year : '';
-    const id = `${make.name}|${model.path}|${year}`;
+    if (year && !modelMatchesYear(model, year)) continue;
+    const id = `${make.name}|${model.path}|${year}${rec.variantId ? "|"+rec.variantId : ""}`;
     if (seen.has(id)) continue;
     seen.add(id);
     out.push({
@@ -208,6 +210,7 @@ export function normalizeGarageList(raw: unknown, cars: CarMake[]): GarageCar[] 
       modelName: model.name,
       modelPath: model.path,
       year,
+      ...(typeof rec.variantId === "string" && /^\d+$/.test(rec.variantId) && typeof rec.variantName === "string" ? {variantId:rec.variantId,variantName:rec.variantName.slice(0,160)}:{}),
     });
     if (out.length === 4) break;
   }
@@ -221,7 +224,7 @@ export function formatOrderListForMessenger(
   const lines: string[] = ['Здравствуйте! Хочу уточнить цену и наличие в AKB (Тирасполь):'];
   if (activeCar) {
     lines.push(
-      `Авто: ${activeCar.brand} ${activeCar.modelName}${activeCar.year ? ` (${activeCar.year})` : ''}`,
+      `Авто: ${activeCar.brand} ${activeCar.modelName}${activeCar.year ? ` (${activeCar.year})` : ''}${activeCar.variantName ? ' · '+activeCar.variantName : ''}`,
     );
   }
   lines.push('');

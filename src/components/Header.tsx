@@ -21,7 +21,9 @@ export type ActiveRoute =
   | 'cart'
   | 'delivery'
   | 'contacts'
-  | 'article';
+  | 'article'
+  | 'account'
+  | 'notfound';
 
 interface HeaderProps {
   activeRoute: ActiveRoute;

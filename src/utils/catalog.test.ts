@@ -8,6 +8,7 @@ import {
   getModelYears,
   modelMatchesYear,
   normalizeCartItems,
+  normalizeGarageList,
 } from './catalogFilter';
 import type { EnrichedProduct, RawProduct } from '../types/akb';
 
@@ -213,4 +214,15 @@ test('formatOrderListForMessenger formats readable parts request', () => {
   assert.ok(text.includes('VOLKSWAGEN PASSAT B6 (2008)'));
   assert.ok(text.includes('0092S50130'));
   assert.ok(text.includes('2 шт.'));
+});
+
+test('invalid persisted garage year cannot claim a different model period', () => {
+  const cars = [{name:'VW',path:'/vw',models:[{name:'Golf',path:'/golf',years:'2003 - 2009',availableYears:[2003,2004]}]}];
+  assert.deepEqual(normalizeGarageList([{brand:'VW',modelPath:'/golf',year:'1990'}],cars), []);
+});
+test('invalid pagination sizes never produce empty or infinite pages', () => {
+  const result = filterCatalogProducts(enriched,{pageSize:0,page:Infinity});
+  assert.equal(result.pageSize,24);
+  assert.ok(Number.isFinite(result.pages));
+  assert.equal(result.items.length,enriched.length);
 });
