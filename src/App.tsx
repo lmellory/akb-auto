@@ -1,3 +1,4 @@
+import { assetUrl } from './utils/assetUrl';
 import { catalogPath, readFilters } from './utils/routing';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
@@ -80,7 +81,7 @@ export default function App() {
   const [dataset, setDataset] = useState<CatalogDataset | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [route, setRoute] = useState<ParsedRoute>(() =>
-    parseHashRoute(window.location.hash || (['/','/index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname)),
+    parseHashRoute(window.location.hash || ([import.meta.env.BASE_URL,import.meta.env.BASE_URL+'index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname)),
   );
   const [filters, setFilters] = useState<CatalogFilters>(() => readFilters(window.location.hash));
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -94,14 +95,11 @@ export default function App() {
   const loadCatalog = useCallback(async () => {
     setLoadError(null);
     try {
-     const res = await fetch('./akb/catalog.json');
-if (!res.ok) throw new Error(`HTTP ${res.status}`);
-const json: CatalogDataset = await res.json();
-const resolvedMedia: Record<string, string> = {};
-for (const [id, src] of Object.entries(json.media || {})) {
-  resolvedMedia[id] = src.replace(/^\/+/, './');
-}
-setDataset({ ...json, media: resolvedMedia });
+      const res = await fetch(assetUrl('akb/catalog.json'));
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json: CatalogDataset = await res.json();
+      const media = Object.fromEntries(Object.entries(json.media || {}).map(([id, src]) => [id, assetUrl(src)]));
+      setDataset({ ...json, media });
 
       // Hydrate persisted cart & garage against real catalog IDs
       const validIds = new Set(json.products.map((p) => p.id));
@@ -130,7 +128,7 @@ setDataset({ ...json, media: resolvedMedia });
 
   useEffect(() => {
     const onHashChange = () => {
-      const nextRoute=parseHashRoute(window.location.hash || (['/','/index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname));
+      const nextRoute=parseHashRoute(window.location.hash || ([import.meta.env.BASE_URL,import.meta.env.BASE_URL+'index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname));
       setRoute(nextRoute);
       if(nextRoute.view==='catalog')setFilters(readFilters(window.location.hash));
       setCartDrawerOpen(false);
@@ -346,6 +344,7 @@ setDataset({ ...json, media: resolvedMedia });
     <div className="min-h-screen flex flex-col bg-[#F6F7F9] text-[#111318]">
       <a
         href="#main-content"
+        onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}
         className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#111318] focus:text-white focus:text-sm"
       >
         Перейти к содержимому

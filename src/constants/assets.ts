@@ -1,9 +1,10 @@
+import { assetUrl } from '../utils/assetUrl';
 export const GENERATED_IMAGES = {
-  heroBattery: './src/assets/images/hero_agm_battery_1796236627901.jpg',
-  catBattery: './src/assets/images/cat_battery_studio_1796236622206.jpg',
-  catOil: './src/assets/images/cat_motor_oil_studio_1796236625318.jpg',
-  catAntifreeze: './src/assets/images/cat_antifreeze_studio_1796236632889.jpg',
-  storeFacade: './src/assets/images/store_tiraspol_facade_1796236630019.jpg',
+  heroBattery: assetUrl('src/assets/images/hero_agm_battery_1796236627901.jpg'),
+  catBattery: assetUrl('src/assets/images/cat_battery_studio_1796236622206.jpg'),
+  catOil: assetUrl('src/assets/images/cat_motor_oil_studio_1796236625318.jpg'),
+  catAntifreeze: assetUrl('src/assets/images/cat_antifreeze_studio_1796236632889.jpg'),
+  storeFacade: assetUrl('src/assets/images/store_tiraspol_facade_1796236630019.jpg'),
 } as const;
 
 export const STORE_INFO = {
@@ -36,31 +37,31 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
   {
     slug: 'bosch',
     name: 'BOSCH',
-    logo: './akb/partners/bosch.png',
+    logo: assetUrl('akb/partners/bosch.png'),
     heightClass: 'h-12 sm:h-14 scale-[1.85]',
   },
   {
     slug: 'blueprint',
     name: 'Blue Print',
-    logo: './akb/partners/blueprint.png',
+    logo: assetUrl('akb/partners/blueprint.png'),
     heightClass: 'h-9 sm:h-10',
   },
   {
     slug: 'febi',
     name: 'febi bilstein',
-    logo: './akb/partners/febi.png',
+    logo: assetUrl('akb/partners/febi.png'),
     heightClass: 'h-9 sm:h-10',
   },
   {
     slug: 'elring',
     name: 'Elring',
-    logo: './akb/partners/elring.png',
+    logo: assetUrl('akb/partners/elring.png'),
     heightClass: 'h-8 sm:h-9',
   },
   {
     slug: 'shell',
     name: 'Shell',
-    logo: './akb/partners/shell.png',
+    logo: assetUrl('akb/partners/shell.png'),
     heightClass: 'h-9 sm:h-10',
   },
 ];

@@ -1,3 +1,4 @@
+import { assetUrl } from '../utils/assetUrl';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Car, Check, Search, Trash2 } from 'lucide-react';
 import type { CarMake, GarageCar, VehicleVariant } from '../types/akb';
@@ -79,7 +80,7 @@ export function VehiclePickerView({
     const modelId=activeModel?.path.match(/\/model\/(\d+)/)?.[1];
     if(!modelId){setLoadingVariants(false);return;}
     const controller=new AbortController();setLoadingVariants(true);
-    fetch('/assets/vehicles/'+modelId+'.json',{signal:controller.signal}).then(async response=>{
+    fetch(assetUrl('assets/vehicles/'+modelId+'.json'),{signal:controller.signal}).then(async response=>{
       if(!response.ok)throw new Error('HTTP '+response.status);
       const data=await response.json();if(!Array.isArray(data.variants))throw new Error('Invalid variants');
       if(!controller.signal.aborted)setVariants(data.variants.filter((v:VehicleVariant)=>modelMatchesYear({name:v.name,path:v.path,years:v.years},selectedYear)));
