@@ -4,7 +4,7 @@ React + TypeScript + Vite. Актуальный интерфейс находи�
 
 ## Запуск
 
-Node.js 24 или новее: `corepack pnpm install --frozen-lockfile`, затем `pnpm dev`. Проверки: `pnpm typecheck`, `pnpm test`, `pnpm build`. Просмотр сборки: `pnpm preview`. Vercel использует `vercel.json`.
+Node.js 22.12 или новее: `corepack pnpm install --frozen-lockfile`, затем `pnpm dev`. Проверки: `pnpm typecheck`, `pnpm test`, `pnpm build`. Просмотр сборки: `pnpm preview`. Vercel использует `vercel.json`.
 
 ## Что работает
 
@@ -17,3 +17,5 @@ Node.js 24 или новее: `corepack pnpm install --frozen-lockfile`, зат�
 Вход по Google/WebSMS, сервер заказов и синхронизация учёта не подключены. Для них нужны данные поставщиков сервисов и учётной системы магазина. Выбор автомобиля не подтверждает применимость деталей: необходим лицензированный каталог совместимости.
 
 Старая версия HTML/JS сохранена в public для истории и входных страниц. Её Python-сборщик не используется для React-релиза. Источники фото и реестр утверждения — в content/.
+
+GitHub Pages: AKB_BASE_PATH=/akb-auto/ (workflow). Vercel: AKB_BASE_PATH=/ (default). Catalog, media, vehicle variants and PWA share the same deployment base.
