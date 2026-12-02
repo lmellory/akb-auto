@@ -1,0 +1,57 @@
+{
+  "id": "./",
+  "name": "AKB — каталог автозапчастей",
+  "short_name": "AKB",
+  "description": "Каталог автозапчастей, масел и аккумуляторов. Подбор по автомобилю и артикулу.",
+  "lang": "ru",
+  "start_url": "./index.html#/",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f8",
+  "theme_color": "#d51d3b",
+  "categories": [
+    "shopping",
+    "utilities"
+  ],
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "assets/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Каталог",
+      "url": "./index.html#/catalog",
+      "icons": [
+        {
+          "src": "assets/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Подобрать по автомобилю",
+      "url": "./index.html#/tecdoc"
+    },
+    {
+      "name": "Корзина",
+      "url": "./index.html#/cart"
+    }
+  ]
+}

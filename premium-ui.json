@@ -1,0 +1,10 @@
+{
+  "profile":"product-admin",
+  "sourceRoots":["public"],
+  "locale":"ru",
+  "canonicalMap":"UX-CONTRACT.md",
+  "requiredCapabilities":["Select/Listbox","Form","Scrollbar","Toast"],
+  "ownership":{"Select/Listbox":"native"},
+  "requiredCommands":["unit","pwa","verify"],
+  "commands":{"unit":"node tests/domain.test.cjs","pwa":"node tests/pwa.test.cjs","verify":"python tools/verify.py"}
+}

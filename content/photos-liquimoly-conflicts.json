@@ -1,0 +1,107 @@
+[
+  {
+    "article": "3325",
+    "catalog_name": "автохимия очиститель карбюратора 300ml спрей",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/gb/carburetor-housing-cleaner-p001052.html#3325\" title=\"3325\"> 3325 Container type: Can aerosol Container contents: 400 ml",
+    "catalog_pack": [
+      "volume",
+      300.0
+    ],
+    "official_pack": [
+      "volume",
+      400.0
+    ],
+    "source": "https://www.liqui-moly.com/en/gb/carburetor-housing-cleaner-p001052.html#3325",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "3418",
+    "catalog_name": "паста керамическая до 1400 °С 50ml",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/gb/ceramic-paste-p000414.html#3418\" title=\"3418\"> 3418 Container type: Tube plastic Container contents: 50 g",
+    "catalog_pack": [
+      "volume",
+      50.0
+    ],
+    "official_pack": [
+      "weight",
+      50.0
+    ],
+    "source": "https://www.liqui-moly.com/en/gb/ceramic-paste-p000414.html#3418",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "3327",
+    "catalog_name": "хим консерватор двиг 300ml",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/gb/motor-conserve-p001054.html#3327\" title=\"3327\"> 3327 Container type: Can aerosol Container contents: 400 ml",
+    "catalog_pack": [
+      "volume",
+      300.0
+    ],
+    "official_pack": [
+      "volume",
+      400.0
+    ],
+    "source": "https://www.liqui-moly.com/en/gb/motor-conserve-p001054.html#3327",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "4085",
+    "catalog_name": "средство от проскальзывания ремней 300ml",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/gb/v-belt-spray-p000539.html#4085\" title=\"4085\"> 4085 Container type: Can aerosol Container contents: 400 ml",
+    "catalog_pack": [
+      "volume",
+      300.0
+    ],
+    "official_pack": [
+      "volume",
+      400.0
+    ],
+    "source": "https://www.liqui-moly.com/en/gb/v-belt-spray-p000539.html#4085",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "1510",
+    "catalog_name": "хим полироль торпеды 250ml",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/cockpit-shine-p001055.html#1510\" title=\"1510\"> 1510 Container type: Can aerosol Container contents: 200 ml",
+    "catalog_pack": [
+      "volume",
+      250.0
+    ],
+    "official_pack": [
+      "volume",
+      200.0
+    ],
+    "source": "https://www.liqui-moly.com/en/cockpit-shine-p001055.html#1510",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "1042",
+    "catalog_name": "стоп потере масла для коробки передач 50g",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/getriebeoel-verlust-stop-p000010.html#1042\" title=\"1042\"> 1042 Container type: Tube plastic Container contents: 50 ml",
+    "catalog_pack": [
+      "weight",
+      50.0
+    ],
+    "official_pack": [
+      "volume",
+      50.0
+    ],
+    "source": "https://www.liqui-moly.com/en/getriebeoel-verlust-stop-p000010.html#1042",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  },
+  {
+    "article": "3805",
+    "catalog_name": "хим моментальный клей 10ml",
+    "official_variant": "data-variant-link href=\"https://www.liqui-moly.com/en/instant-glue-p001419.html#3805\" title=\"3805\"> 3805 Container type: Bottle plastic Container contents: 10 g",
+    "catalog_pack": [
+      "volume",
+      10.0
+    ],
+    "official_pack": [
+      "weight",
+      10.0
+    ],
+    "source": "https://www.liqui-moly.com/en/instant-glue-p001419.html#3805",
+    "reason": "Exact article but source catalog pack size/unit differs from manufacturer; do not use until catalog is reconciled."
+  }
+]

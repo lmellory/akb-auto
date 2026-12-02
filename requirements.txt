@@ -1,0 +1,4 @@
+Pillow
+lxml
+requests
+beautifulsoup4
