@@ -1,0 +1,568 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { RotateCcw } from 'lucide-react';
+import type {
+  BatteryTech,
+  CapacityBucket,
+  CartItem,
+  CatalogDataset,
+  CatalogFilters,
+  EnrichedProduct,
+  GarageCar,
+} from './types/akb';
+import { enrichProduct } from './utils/productParser';
+import {
+  addCarToGarage,
+  filterCatalogProducts,
+  normalizeCartItems,
+  normalizeGarageList,
+} from './utils/catalogFilter';
+import { Header, type ActiveRoute } from './components/Header';
+import { Footer } from './components/Footer';
+import { HomeView } from './components/HomeView';
+import { CatalogView } from './components/CatalogView';
+import { ProductDetailView } from './components/ProductDetailView';
+import { VehiclePickerView } from './components/VehiclePickerView';
+import {
+  CartDrawer,
+  CartPageView,
+  type HydratedCartLine,
+} from './components/CartDrawerAndView';
+import {
+  BrandArticleView,
+  ContactsView,
+  DeliveryView,
+} from './components/InfoViews';
+
+const CART_STORAGE_KEY = 'akb_redesign_cart_v1';
+const GARAGE_STORAGE_KEY = 'akb_redesign_garage_v1';
+
+interface ParsedRoute {
+  view: ActiveRoute;
+  category: string;
+  productId: string;
+  articleSlug: string;
+}
+
+function parseHashRoute(hash: string): ParsedRoute {
+  const clean = (hash || '#/').replace(/^#/, '').split('?')[0] || '/';
+  const parts = clean.split('/').filter(Boolean);
+
+  if (parts.length === 0) {
+    return { view: 'home', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'catalog') {
+    return { view: 'catalog', category: parts[1] || '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'product' && parts[1]) {
+    return { view: 'product', category: '', productId: parts[1], articleSlug: '' };
+  }
+  if (parts[0] === 'tecdoc') {
+    return { view: 'tecdoc', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'cart') {
+    return { view: 'cart', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'delivery') {
+    return { view: 'delivery', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'contacts') {
+    return { view: 'contacts', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'article' && parts[1]) {
+    return { view: 'article', category: '', productId: '', articleSlug: parts[1] };
+  }
+  return { view: 'home', category: '', productId: '', articleSlug: '' };
+}
+
+export default function App() {
+  const [dataset, setDataset] = useState<CatalogDataset | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [route, setRoute] = useState<ParsedRoute>(() =>
+    parseHashRoute(window.location.hash),
+  );
+  const [filters, setFilters] = useState<CatalogFilters>({
+    q: '',
+    brand: '',
+    sort: 'default',
+    capacityBucket: '',
+    polarity: '',
+    technology: '',
+    oilGroup: '',
+    oilVolume: '',
+    page: 1,
+  });
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [garage, setGarage] = useState<GarageCar[]>([]);
+  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
+  const [toast, setToast] = useState<{
+    message: string;
+    undoItem?: CartItem;
+  } | null>(null);
+
+  const loadCatalog = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const res = await fetch('/akb/catalog.json');
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const json: CatalogDataset = await res.json();
+      setDataset(json);
+
+      // Hydrate persisted cart & garage against real catalog IDs
+      const validIds = new Set(json.products.map((p) => p.id));
+      try {
+        const rawCart = JSON.parse(localStorage.getItem(CART_STORAGE_KEY) || '[]');
+        setCart(normalizeCartItems(rawCart, validIds));
+      } catch {
+        setCart([]);
+      }
+      try {
+        const rawGarage = JSON.parse(localStorage.getItem(GARAGE_STORAGE_KEY) || '[]');
+        setGarage(normalizeGarageList(rawGarage, json.cars));
+      } catch {
+        setGarage([]);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : 'Не удалось загрузить каталог товаров.',
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCatalog();
+  }, [loadCatalog]);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      setRoute(parseHashRoute(window.location.hash));
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  useEffect(() => {
+    if (!dataset) return;
+    try {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
+    } catch {
+      // ignore storage quota issues
+    }
+  }, [cart, dataset]);
+
+  useEffect(() => {
+    if (!dataset) return;
+    try {
+      localStorage.setItem(GARAGE_STORAGE_KEY, JSON.stringify(garage));
+    } catch {
+      // ignore
+    }
+  }, [garage, dataset]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = setTimeout(() => setToast(null), 3600);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  const enrichedProducts = useMemo<EnrichedProduct[]>(() => {
+    if (!dataset) return [];
+    return dataset.products.map((raw) => enrichProduct(raw, dataset.media));
+  }, [dataset]);
+
+  const productMap = useMemo(() => {
+    const map = new Map<string, EnrichedProduct>();
+    for (const p of enrichedProducts) map.set(p.id, p);
+    return map;
+  }, [enrichedProducts]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of enrichedProducts) {
+      for (const c of p.categories) {
+        counts[c] = (counts[c] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }, [enrichedProducts]);
+
+  // Curate 4 diverse verified-photo batteries for homepage showcase
+  const featuredBatteries = useMemo(() => {
+    const batteries = enrichedProducts.filter(
+      (p) =>
+        p.categories.includes('batteries') &&
+        Boolean(p.imageSrc) &&
+        (p.batterySpecs?.capacityAh ?? 0) >= 45,
+    );
+    const preferredArticles = ['0092S50130', '0092S5A150', '560410054', '0092S40210'];
+    const picked: EnrichedProduct[] = [];
+    for (const art of preferredArticles) {
+      const match = batteries.find((b) => b.article === art);
+      if (match) picked.push(match);
+    }
+    for (const b of batteries) {
+      if (picked.length >= 4) break;
+      if (!picked.some((x) => x.id === b.id)) picked.push(b);
+    }
+    return picked.slice(0, 4);
+  }, [enrichedProducts]);
+
+  const cartQuantities = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const item of cart) map[item.id] = item.quantity;
+    return map;
+  }, [cart]);
+
+  const cartTotalCount = useMemo(
+    () => cart.reduce((sum, item) => sum + item.quantity, 0),
+    [cart],
+  );
+
+  const hydratedCart = useMemo<HydratedCartLine[]>(() => {
+    const lines: HydratedCartLine[] = [];
+    for (const item of cart) {
+      const product = productMap.get(item.id);
+      if (product) lines.push({ product, quantity: item.quantity });
+    }
+    return lines;
+  }, [cart, productMap]);
+
+  const navigate = useCallback((hashPath: string) => {
+    const normalized = hashPath.startsWith('/') ? hashPath : `/${hashPath}`;
+    if (window.location.hash === `#${normalized}`) {
+      setRoute(parseHashRoute(`#${normalized}`));
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      window.location.hash = `#${normalized}`;
+    }
+  }, []);
+
+  const handleSearchSubmit = useCallback(
+    (query: string) => {
+      setFilters((prev) => ({ ...prev, q: query, page: 1 }));
+      if (route.view !== 'catalog') {
+        navigate('/catalog');
+      }
+    },
+    [navigate, route.view],
+  );
+
+  const handleSelectCategory = useCallback(
+    (categoryId: string) => {
+      setFilters((prev) => ({
+        ...prev,
+        brand: '',
+        capacityBucket: '',
+        polarity: '',
+        technology: '',
+        oilGroup: '',
+        oilVolume: '',
+        page: 1,
+      }));
+      navigate(categoryId ? `/catalog/${categoryId}` : '/catalog');
+    },
+    [navigate],
+  );
+
+  const handleQuickBatteryFilter = useCallback(
+    (params: { capacityBucket?: string; technology?: string }) => {
+      setFilters({
+        q: '',
+        brand: '',
+        sort: 'default',
+        capacityBucket: (params.capacityBucket || '') as CapacityBucket | '',
+        polarity: '',
+        technology: (params.technology || '') as BatteryTech | '',
+        oilGroup: '',
+        oilVolume: '',
+        page: 1,
+      });
+      navigate('/catalog/batteries');
+    },
+    [navigate],
+  );
+
+  const handleResetFilters = useCallback(() => {
+    setFilters({
+      q: '',
+      brand: '',
+      sort: 'default',
+      capacityBucket: '',
+      polarity: '',
+      technology: '',
+      oilGroup: '',
+      oilVolume: '',
+      page: 1,
+    });
+  }, []);
+
+  const handleAddToCartWithQty = useCallback((product: EnrichedProduct, qty = 1) => {
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === product.id);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === product.id
+            ? { ...item, quantity: Math.min(99, item.quantity + qty) }
+            : item,
+        );
+      }
+      return [...prev, { id: product.id, quantity: Math.min(99, qty) }];
+    });
+    setToast({ message: `Добавлено в список: ${product.displayTitle}` });
+  }, []);
+
+  const handleAddToCart = useCallback(
+    (product: EnrichedProduct) => handleAddToCartWithQty(product, 1),
+    [handleAddToCartWithQty],
+  );
+
+  const handleUpdateCartQty = useCallback((id: string, delta: number) => {
+    setCart((prev) => {
+      const target = prev.find((i) => i.id === id);
+      if (!target) return prev;
+      const nextQty = target.quantity + delta;
+      if (nextQty <= 0) {
+        return prev.filter((i) => i.id !== id);
+      }
+      return prev.map((i) =>
+        i.id === id ? { ...i, quantity: Math.min(99, nextQty) } : i,
+      );
+    });
+  }, []);
+
+  const handleRemoveCartItem = useCallback(
+    (id: string) => {
+      const existing = cart.find((i) => i.id === id);
+      const product = productMap.get(id);
+      setCart((prev) => prev.filter((i) => i.id !== id));
+      if (existing) {
+        setToast({
+          message: `Удалено: ${product?.displayTitle || 'позиция'}`,
+          undoItem: existing,
+        });
+      }
+    },
+    [cart, productMap],
+  );
+
+  const handleUndoRemove = useCallback(() => {
+    if (!toast?.undoItem) return;
+    const itemToRestore = toast.undoItem;
+    setCart((prev) => {
+      if (prev.some((i) => i.id === itemToRestore.id)) return prev;
+      return [...prev, itemToRestore];
+    });
+    setToast(null);
+  }, [toast]);
+
+  const handleSaveCar = useCallback((car: GarageCar) => {
+    setGarage((prev) => addCarToGarage(prev, car));
+    setToast({ message: `Автомобиль сохранён: ${car.brand} ${car.modelName}` });
+  }, []);
+
+  const handleRemoveCar = useCallback((id: string) => {
+    setGarage((prev) => prev.filter((c) => c.id !== id));
+  }, []);
+
+  const handleFilterBrandFromArticle = useCallback(
+    (brandName: string) => {
+      setFilters({
+        q: '',
+        brand: brandName,
+        sort: 'default',
+        capacityBucket: '',
+        polarity: '',
+        technology: '',
+        oilGroup: '',
+        oilVolume: '',
+        page: 1,
+      });
+      navigate('/catalog');
+    },
+    [navigate],
+  );
+
+  const catalogResult = useMemo(
+    () =>
+      filterCatalogProducts(enrichedProducts, {
+        ...filters,
+        category: route.category || undefined,
+      }),
+    [enrichedProducts, filters, route.category],
+  );
+
+  const activeProduct =
+    route.view === 'product' ? productMap.get(route.productId) ?? null : null;
+
+  const relatedProducts = useMemo(() => {
+    if (!activeProduct) return [];
+    const cat = activeProduct.categories[0];
+    return enrichedProducts
+      .filter(
+        (p) =>
+          p.id !== activeProduct.id &&
+          (!cat || p.categories.includes(cat)) &&
+          Boolean(p.imageSrc),
+      )
+      .slice(0, 4);
+  }, [activeProduct, enrichedProducts]);
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F6F7F9] text-[#111318]">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#111318] focus:text-white focus:text-sm"
+      >
+        Перейти к содержимому
+      </a>
+
+      <Header
+        activeRoute={route.view}
+        activeCategory={route.category}
+        searchQuery={filters.q || ''}
+        cartCount={cartTotalCount}
+        garageCount={garage.length}
+        onNavigate={navigate}
+        onSearchSubmit={handleSearchSubmit}
+        onOpenCartDrawer={() => setCartDrawerOpen(true)}
+      />
+
+      <main id="main-content" className="flex-1">
+        {loadError ? (
+          <div className="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
+            <h1 className="font-display text-3xl font-bold text-[#111318]">
+              Не удалось загрузить каталог
+            </h1>
+            <p className="text-sm text-slate-500">{loadError}</p>
+            <button
+              type="button"
+              onClick={loadCatalog}
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#111318] text-white text-sm font-semibold cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Повторить</span>
+            </button>
+          </div>
+        ) : !dataset ? (
+          <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-8 space-y-8 animate-pulse">
+            <div className="h-[360px] rounded-2xl bg-slate-200/80" />
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <div className="h-64 rounded-xl bg-slate-200/70" />
+              <div className="h-64 rounded-xl bg-slate-200/70" />
+              <div className="h-64 rounded-xl bg-slate-200/70" />
+            </div>
+          </div>
+        ) : route.view === 'home' ? (
+          <HomeView
+            categories={dataset.categories}
+            categoryCounts={categoryCounts}
+            featuredBatteries={featuredBatteries}
+            cartQuantities={cartQuantities}
+            onNavigate={navigate}
+            onQuickBatteryFilter={handleQuickBatteryFilter}
+            onAddToCart={handleAddToCart}
+          />
+        ) : route.view === 'catalog' ? (
+          <CatalogView
+            categories={dataset.categories}
+            categoryCounts={categoryCounts}
+            totalAllCount={enrichedProducts.length}
+            activeCategory={route.category}
+            filters={filters}
+            queryResult={catalogResult}
+            cartQuantities={cartQuantities}
+            activeCar={garage[0] ?? null}
+            onUpdateFilters={(patch) =>
+              setFilters((prev) => ({ ...prev, ...patch }))
+            }
+            onResetFilters={handleResetFilters}
+            onSelectCategory={handleSelectCategory}
+            onAddToCart={handleAddToCart}
+            onNavigate={navigate}
+          />
+        ) : route.view === 'product' && activeProduct ? (
+          <ProductDetailView
+            product={activeProduct}
+            categories={dataset.categories}
+            relatedProducts={relatedProducts}
+            cartQuantities={cartQuantities}
+            onAddToCartWithQty={handleAddToCartWithQty}
+            onAddToCart={handleAddToCart}
+            onNavigate={navigate}
+          />
+        ) : route.view === 'tecdoc' ? (
+          <VehiclePickerView
+            cars={dataset.cars}
+            garage={garage}
+            onSaveCar={handleSaveCar}
+            onRemoveCar={handleRemoveCar}
+            onNavigate={navigate}
+          />
+        ) : route.view === 'cart' ? (
+          <CartPageView
+            lines={hydratedCart}
+            activeCar={garage[0] ?? null}
+            onUpdateQty={handleUpdateCartQty}
+            onRemove={handleRemoveCartItem}
+            onClearCart={() => setCart([])}
+            onNavigate={navigate}
+          />
+        ) : route.view === 'delivery' ? (
+          <DeliveryView onNavigate={navigate} />
+        ) : route.view === 'contacts' ? (
+          <ContactsView />
+        ) : route.view === 'article' ? (
+          <BrandArticleView
+            article={dataset.pages[`/article/${route.articleSlug}`] ?? null}
+            slug={route.articleSlug}
+            onNavigate={navigate}
+            onFilterBrand={handleFilterBrandFromArticle}
+          />
+        ) : (
+          <HomeView
+            categories={dataset.categories}
+            categoryCounts={categoryCounts}
+            featuredBatteries={featuredBatteries}
+            cartQuantities={cartQuantities}
+            onNavigate={navigate}
+            onQuickBatteryFilter={handleQuickBatteryFilter}
+            onAddToCart={handleAddToCart}
+          />
+        )}
+      </main>
+
+      <Footer onNavigate={navigate} />
+
+      <CartDrawer
+        open={cartDrawerOpen}
+        lines={hydratedCart}
+        activeCar={garage[0] ?? null}
+        onUpdateQty={handleUpdateCartQty}
+        onRemove={handleRemoveCartItem}
+        onClearCart={() => setCart([])}
+        onNavigate={navigate}
+        onCloseDrawer={() => setCartDrawerOpen(false)}
+      />
+
+      {/* Clean non-intrusive toast with Undo support */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-16 md:bottom-6 right-4 sm:right-6 z-50 bg-[#111318] text-white px-4 py-3 rounded-xl shadow-lg border border-white/10 flex items-center gap-3 text-sm max-w-sm"
+        >
+          <span className="truncate">{toast.message}</span>
+          {toast.undoItem && (
+            <button
+              type="button"
+              onClick={handleUndoRemove}
+              className="text-xs font-semibold text-[#FF4D6D] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Отменить
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}

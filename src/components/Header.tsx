@@ -1,0 +1,301 @@
+import React, { useState, useEffect } from 'react';
+import {
+  Search,
+  ShoppingBag,
+  X,
+  Phone,
+  MapPin,
+  Clock,
+  Home,
+  LayoutGrid,
+  Car,
+  Zap,
+} from 'lucide-react';
+import { STORE_INFO } from '../constants/assets';
+
+export type ActiveRoute =
+  | 'home'
+  | 'catalog'
+  | 'product'
+  | 'tecdoc'
+  | 'cart'
+  | 'delivery'
+  | 'contacts'
+  | 'article';
+
+interface HeaderProps {
+  activeRoute: ActiveRoute;
+  activeCategory?: string;
+  searchQuery: string;
+  cartCount: number;
+  garageCount: number;
+  onNavigate: (hashPath: string) => void;
+  onSearchSubmit: (query: string) => void;
+  onOpenCartDrawer: () => void;
+}
+
+export function Header({
+  activeRoute,
+  activeCategory = '',
+  searchQuery,
+  cartCount,
+  garageCount,
+  onNavigate,
+  onSearchSubmit,
+  onOpenCartDrawer,
+}: HeaderProps) {
+  const [inputValue, setInputValue] = useState(searchQuery);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  useEffect(() => {
+    setInputValue(searchQuery);
+  }, [searchQuery]);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSearchSubmit(inputValue.trim());
+    setMobileSearchOpen(false);
+  };
+
+  const handleClear = () => {
+    setInputValue('');
+    onSearchSubmit('');
+  };
+
+  return (
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+        {/* Ultra-slim utility info bar — desktop only so mobile stays compact (<15% height) */}
+        <div className="hidden md:block bg-[#111318] text-slate-300 text-xs">
+          <div className="max-w-[1280px] mx-auto px-6 h-8 flex items-center justify-between gap-6">
+            <div className="flex items-center gap-5 min-w-0">
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                <MapPin className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
+                <span>{STORE_INFO.fullAddress}</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
+                <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{STORE_INFO.scheduleShort}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-5 shrink-0">
+              <a
+                href={STORE_INFO.phoneHref}
+                className="inline-flex items-center gap-1.5 text-white font-medium hover:text-[#FF4D6D] transition-colors whitespace-nowrap font-mono-num"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
+                {STORE_INFO.phoneDisplay}
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Main navigation row */}
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 lg:gap-8">
+          {/* Zone 1: Brand mark */}
+          <a
+            href="#/"
+            onClick={(e) => {
+              e.preventDefault();
+              onNavigate('/');
+            }}
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D51D3B] rounded-lg"
+            aria-label="AKB — главная страница"
+          >
+            <span className="w-9 h-9 rounded-lg bg-[#D51D3B] text-white flex items-center justify-center shadow-xs group-hover:bg-[#B31630] transition-colors">
+              <Zap className="w-5 h-5 fill-current" aria-hidden="true" />
+            </span>
+            <span className="font-display text-2xl font-bold tracking-tight text-[#111318] leading-none">
+              AKB
+            </span>
+          </a>
+
+          {/* Inline desktop search — properly vertically centered, cohesive graphite CTA */}
+          <form
+            onSubmit={handleSubmit}
+            role="search"
+            className="hidden md:flex flex-1 max-w-md lg:max-w-lg items-center relative"
+          >
+            <Search
+              className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"
+              aria-hidden="true"
+            />
+            <label htmlFor="desktop-catalog-search" className="sr-only">
+              Поиск по артикулу, названию или бренду
+            </label>
+            <input
+              id="desktop-catalog-search"
+              type="search"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Поиск по артикулу или бренду"
+              className="w-full h-10 pl-10 pr-24 rounded-lg bg-[#F4F5F7] border border-slate-200/90 text-sm text-[#111318] placeholder:text-slate-400 focus:bg-white focus:border-[#111318] focus:outline-none transition-colors leading-normal"
+            />
+            {inputValue && (
+              <button
+                type="button"
+                onClick={handleClear}
+                aria-label="Очистить поиск"
+                className="absolute right-[72px] p-1.5 text-slate-400 hover:text-slate-700 transition-colors cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+            <button
+              type="submit"
+              className="absolute right-1 top-1 bottom-1 px-3.5 rounded-md bg-[#111318] hover:bg-[#D51D3B] text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Найти
+            </button>
+          </form>
+
+          {/* Zone 2: Clean single-line text nav links */}
+          <nav
+            aria-label="Основная навигация"
+            className="hidden lg:flex items-center gap-6 text-sm font-medium"
+          >
+            {[
+              { label: 'Каталог', path: '/catalog', route: 'catalog' as const },
+              { label: 'Аккумуляторы', path: '/catalog/batteries', route: 'catalog' as const },
+              {
+                label: garageCount > 0 ? `Моё авто (${garageCount})` : 'Моё авто',
+                path: '/tecdoc',
+                route: 'tecdoc' as const,
+              },
+              { label: 'Доставка', path: '/delivery', route: 'delivery' as const },
+              { label: 'Контакты', path: '/contacts', route: 'contacts' as const },
+            ].map((item) => {
+              const isActive =
+                item.path === '/catalog/batteries'
+                  ? activeRoute === 'catalog' && activeCategory === 'batteries'
+                  : item.path === '/catalog'
+                    ? activeRoute === 'catalog' && activeCategory !== 'batteries'
+                    : activeRoute === item.route;
+              return (
+                <a
+                  key={item.path}
+                  href={`#${item.path}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate(item.path);
+                  }}
+                  className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                    isActive
+                      ? 'text-[#111318] border-[#D51D3B]'
+                      : 'text-slate-600 border-transparent hover:text-[#111318] hover:border-slate-300'
+                  }`}
+                >
+                  {item.label}
+                </a>
+              );
+            })}
+          </nav>
+
+          {/* Zone 3: Mobile search trigger + Primary Cart/List CTA */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setMobileSearchOpen((v) => !v)}
+              aria-label="Открыть поиск по каталогу"
+              aria-expanded={mobileSearchOpen}
+              className="md:hidden w-10 h-10 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50 cursor-pointer"
+            >
+              {mobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
+            </button>
+
+            <a
+              href={STORE_INFO.phoneHref}
+              aria-label={`Позвонить ${STORE_INFO.phoneDisplay}`}
+              className="md:hidden w-10 h-10 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-50"
+            >
+              <Phone className="w-4 h-4" />
+            </a>
+
+            <button
+              type="button"
+              onClick={onOpenCartDrawer}
+              aria-label={`Список заказа, позиций: ${cartCount}`}
+              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline">Список</span>
+              <span
+                data-testid="header-cart-count"
+                className={`min-w-5 h-5 px-1.5 rounded text-xs font-semibold font-mono-num inline-flex items-center justify-center ${
+                  cartCount > 0 ? 'bg-[#D51D3B] text-white' : 'bg-white/15 text-slate-200'
+                }`}
+              >
+                {cartCount}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* Collapsible mobile search row */}
+        {mobileSearchOpen && (
+          <div className="md:hidden px-4 pb-3 pt-1 border-t border-slate-100 bg-white">
+            <form onSubmit={handleSubmit} role="search" className="relative flex items-center">
+              <Search
+                className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"
+                aria-hidden="true"
+              />
+              <label htmlFor="mobile-catalog-search" className="sr-only">
+                Поиск по артикулу или названию
+              </label>
+              <input
+                id="mobile-catalog-search"
+                type="search"
+                autoFocus
+                value={inputValue}
+                onChange={(e) => setInputValue(e.target.value)}
+                placeholder="Артикул, название или бренд"
+                className="w-full h-11 pl-10 pr-20 rounded-lg bg-[#F4F5F7] border border-slate-200 text-sm text-[#111318] placeholder:text-slate-400 focus:bg-white focus:border-[#111318] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="absolute right-1.5 top-1.5 bottom-1.5 px-3.5 rounded-md bg-[#111318] text-white text-xs font-semibold cursor-pointer"
+              >
+                Найти
+              </button>
+            </form>
+          </div>
+        )}
+      </header>
+
+      {/* Mobile bottom tabbar — compact 56px height so total sticky chrome stays under 15% */}
+      <nav
+        aria-label="Мобильное меню"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 h-14 px-2 grid grid-cols-4"
+      >
+        {[
+          { label: 'Главная', path: '/', icon: Home, active: activeRoute === 'home' },
+          { label: 'Каталог', path: '/catalog', icon: LayoutGrid, active: activeRoute === 'catalog' || activeRoute === 'product' },
+          { label: 'Моё авто', path: '/tecdoc', icon: Car, active: activeRoute === 'tecdoc' },
+          { label: 'Список', path: '/cart', icon: ShoppingBag, active: activeRoute === 'cart', badge: cartCount },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.path}
+              type="button"
+              onClick={() => onNavigate(tab.path)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors cursor-pointer ${
+                tab.active ? 'text-[#D51D3B]' : 'text-slate-500'
+              }`}
+            >
+              <span className="relative">
+                <Icon className="w-5 h-5" aria-hidden="true" />
+                {typeof tab.badge === 'number' && tab.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 min-w-4 h-4 px-1 rounded-full bg-[#D51D3B] text-white text-[10px] font-mono-num font-bold flex items-center justify-center">
+                    {tab.badge}
+                  </span>
+                )}
+              </span>
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+    </>
+  );
+}

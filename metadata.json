@@ -1,0 +1,6 @@
+{
+  "name": "AKB — Автозапчасти и аккумуляторы",
+  "description": "Каталог аккумуляторов, моторных масел и автозапчастей в Тирасполе с подбором по параметрам, артикулу и марке автомобиля.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

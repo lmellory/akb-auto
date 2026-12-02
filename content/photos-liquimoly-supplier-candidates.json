@@ -1,0 +1,26 @@
+[
+  {
+    "product_id": "96af4f88b7c1",
+    "brand": "LIQUI MOLY",
+    "article": "1435",
+    "name": "масло LM 10W-40, SUPER DIESEL LL 5l",
+    "source_file": "photo-sources/liquimoly/fallback-candidates/1435.jpg",
+    "source_url_or_note": "https://www.arnoldclarkautoparts.com/products/liqui-moly-super-diesel-leichtlauf-10w-40-5l-1435",
+    "image_url": "http://www.arnoldclarkautoparts.com/cdn/shop/files/d7ccf60b-e0dd-4b93-8e02-3af0e5d2c4c4_3d121cd0-dd7b-425e-92ce-6121ae57bfd9.png?v=1776072977",
+    "width": 2048,
+    "height": 2048,
+    "confidenceEvidence": "Exact supplier product page, SKU and volume in product title; og:image on this page. Visual verification required."
+  },
+  {
+    "product_id": "4cad2c6ef0ac",
+    "brand": "LIQUI MOLY",
+    "article": "1434",
+    "name": "масло LM 10W-40, SUPER DIESEL LL 1l",
+    "source_file": "photo-sources/liquimoly/fallback-candidates/1434.jpg",
+    "source_url_or_note": "https://www.tegiwa.com/products/liqui-moly-super-diesel-leichtlauf-engine-oil-10w-40",
+    "image_url": "https://www.tegiwa.com/cdn/shop/files/liqui-moly-super-diesel-smooth-running-engine-oil-10w-40-1l-636.webp?v=1736863711",
+    "width": 1000,
+    "height": 1000,
+    "confidenceEvidence": "Exact supplier product page, SKU and volume in product title; og:image on this page. Visual verification required."
+  }
+]
