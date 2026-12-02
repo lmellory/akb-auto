@@ -1,0 +1,27 @@
+import {readFile,writeFile,readdir,stat} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import path from 'node:path';
+const root=path.resolve('dist');
+const names=await readdir(path.join(root,'assets'));
+const files=['/','/index.html','/akb/catalog.json','/manifest.webmanifest',...names.filter(n=>/^index-.*\.(js|css)$/.test(n)||/\.woff2$/.test(n)||/^(icon-192|icon-512|icon-maskable-512|apple-touch-icon)\.png$/.test(n)).map(n=>'/assets/'+n)];
+const hash=createHash('sha256');for(const file of files)hash.update(await readFile(path.join(root,file==='/'?'index.html':file.slice(1))));
+const cache='akb-react-'+hash.digest('hex').slice(0,12);
+const routes=JSON.parse(await readFile('route-map.json','utf8'));const legacy=Object.fromEntries(routes.map(r=>[decodeURIComponent(r.source).replace(/\/+$/,''),r.route]));
+const sw=`'use strict';
+const CACHE=${JSON.stringify(cache)},FILES=${JSON.stringify(files)},LEGACY=${JSON.stringify(legacy)};
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith('akb-react-')||key.startsWith('akb-portfolio-'))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==self.location.origin)return;
+ if(request.mode==='navigate'){
+  event.respondWith(fetch(request).catch(async()=>{
+   const key=decodeURIComponent(url.pathname).replace(/\\/index\\.html$/,'').replace(/\\/+$/,'');
+   if(LEGACY[key])return Response.redirect(new URL('/'+LEGACY[key],url.origin),302);
+   return (await caches.match('/index.html'))||Response.error();
+  }));return;
+ }
+ event.respondWith(fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy)).catch(()=>{});}return response;}).catch(async()=>await caches.match(request)||Response.error()));
+});
+`;
+await writeFile(path.join(root,'sw.js'),sw);
+console.log(JSON.stringify({pwaCache:cache,precache:files.length}));

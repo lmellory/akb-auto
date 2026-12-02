@@ -67,3 +67,7 @@ Catalog text is 16px desktop and 15–16px mobile; utility labels are 11–14px.
 ## Vehicle selection
 
 Brand, optional year, model/body and engine variant use canonical native selects in a four-column desktop panel, two-column tablet and single-column mobile layout. A compact progress indicator and vehicle summary communicate selection. Up to four cars persist locally with removal/Undo; focus follows the current action. Vehicle parameter JSON loads per model with loading, retry and empty states. URL state restores selection on Back/Forward. The current data contains 5805 models and 37489 variants. Parts applicability requires an independent verified catalogue integration; selecting a car does not imply that generic catalogue items fit it.
+
+## React storefront repair
+
+The current runtime is src/App.tsx and src/index.css (React/Vite). Preserve the updated layout and crimson/graphite identity. Product photos must remain exact approved SKU photos. Generated facade imagery is labelled illustration. Checkout prepares a local draft only and must never simulate a submitted order. URL filters and back/forward are canonical; the cart drawer uses a native modal dialog with Escape and focus restoration. Locally hosted Cyrillic-capable Roboto and Roboto Condensed replace external Latin-only fonts. Build-generated React PWA cache replaces the legacy worker on deployment.

@@ -57,7 +57,7 @@ export function HomeView({
               <p className="text-sm sm:text-base text-slate-300 max-w-lg leading-relaxed">
                 {categoryCounts.batteries ?? 166} моделей аккумуляторов Bosch, Varta и
                 Optima, моторные масла и расходники. Найдите по артикулу или
-                подберите по параметрам за 10 секунд.
+                выберите по параметрам.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">

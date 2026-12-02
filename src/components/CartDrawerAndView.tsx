@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -46,90 +46,32 @@ function CartOrderFlow({
   const [deliveryMethod, setDeliveryMethod] = useState<'pickup' | 'delivery'>('pickup');
   const [comment, setComment] = useState('');
   const [formError, setFormError] = useState('');
-  const [submittedOrder, setSubmittedOrder] = useState<{
-    orderCode: string;
-    itemCount: number;
-    name: string;
-    phone: string;
-    deliveryMethod: 'pickup' | 'delivery';
-  } | null>(null);
+  const [draft, setDraft] = useState('');
 
   const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
 
   const handleCopyList = async () => {
-    const text = formatOrderListForMessenger(lines, activeCar);
+    const text = draft || formatOrderListForMessenger(lines, activeCar);
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      setFormError('Не удалось скопировать. Выделите текст черновика или скачайте файл.');
     }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanPhone = customerPhone.trim();
-    const digits = cleanPhone.replace(/\D/g, '');
-    if (customerName.trim().length < 2) {
-      setFormError('Укажите ваше имя (минимум 2 символа).');
-      return;
-    }
-    if (digits.length < 6) {
-      setFormError('Укажите корректный номер телефона для обратной связи.');
-      return;
-    }
-    setFormError('');
-    const orderCode = `AKB-${Math.floor(1000 + Math.random() * 9000)}`;
-    setSubmittedOrder({
-      orderCode,
-      itemCount: totalUnits,
-      name: customerName.trim(),
-      phone: cleanPhone,
-      deliveryMethod,
-    });
-    onClearCart();
+    e.preventDefault();setFormError('');
+    const text=[formatOrderListForMessenger(lines,activeCar),'',customerName.trim()?`Имя: ${customerName.trim()}`:'',customerPhone.trim()?`Телефон: ${customerPhone.trim()}`:'',`Получение: ${deliveryMethod==='pickup'?'Самовывоз':'Доставка'}`,comment.trim()?`Комментарий: ${comment.trim()}`:''].filter(Boolean).join('\n');
+    setDraft(text);
   };
-
-  if (submittedOrder) {
-    return (
-      <div className="bg-white rounded-2xl border border-slate-200/85 p-6 sm:p-8 text-center space-y-4">
-        <div className="w-12 h-12 rounded-full bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
-          <CheckCircle2 className="w-7 h-7" aria-hidden="true" />
-        </div>
-        <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111318]">
-          Заявка {submittedOrder.orderCode} оформлена
-        </h2>
-        <p className="text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-          Спасибо, <strong>{submittedOrder.name}</strong>! Консультант AKB проверит
-          наличие ({submittedOrder.itemCount} шт.) и свяжется с вами по номеру{' '}
-          <span className="font-mono-num font-semibold text-[#111318]">
-            {submittedOrder.phone}
-          </span>
-          .
-        </p>
-        <p className="text-xs text-slate-500">
-          Получение:{' '}
-          {submittedOrder.deliveryMethod === 'pickup'
-            ? `Самовывоз (${STORE_INFO.fullAddress})`
-            : 'Доставка по Тирасполю и ПМР'}
-        </p>
-        <div className="pt-2 flex flex-wrap justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setSubmittedOrder(null);
-              onCloseDrawer?.();
-              onNavigate('/catalog/batteries');
-            }}
-            className="h-10 px-5 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-white text-sm font-semibold transition-colors cursor-pointer"
-          >
-            Вернуться в каталог
-          </button>
-        </div>
-      </div>
-    );
-  }
+  const downloadDraft=()=>{
+    const text=draft||formatOrderListForMessenger(lines,activeCar);
+    const url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/plain;charset=utf-8'}));
+    const a=document.createElement('a');a.href=url;a.download='AKB-список-деталей.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  };
 
   if (lines.length === 0) {
     return (
@@ -283,25 +225,25 @@ function CartOrderFlow({
       >
         <div className="flex items-baseline justify-between gap-2 pb-3 border-b border-slate-100">
           <h3 className="text-base font-semibold text-[#111318]">
-            Запросить цену и наличие
+            Подготовить список деталей
           </h3>
           <span className="text-xs font-mono-num text-slate-500">
             {totalUnits} шт.
           </span>
         </div>
 
+        <p className="text-sm text-slate-600">Список остаётся на этом устройстве. Скачайте его и согласуйте цену и наличие с магазином по телефону. Отправка заявок через сайт пока не подключена.</p>
         <div className="space-y-3">
           <div>
             <label
               htmlFor={compact ? 'drawer-name' : 'cart-name'}
               className="block text-xs font-medium text-slate-600 mb-1"
             >
-              Ваше имя *
+              Ваше имя (необязательно)
             </label>
             <input
               id={compact ? 'drawer-name' : 'cart-name'}
               type="text"
-              required
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Александр"
@@ -314,12 +256,11 @@ function CartOrderFlow({
               htmlFor={compact ? 'drawer-phone' : 'cart-phone'}
               className="block text-xs font-medium text-slate-600 mb-1"
             >
-              Телефон (ПМР / Viber) *
+              Телефон (необязательно)
             </label>
             <input
               id={compact ? 'drawer-phone' : 'cart-phone'}
               type="tel"
-              required
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="+373 (777) 00-000"
@@ -385,9 +326,10 @@ function CartOrderFlow({
           type="submit"
           className="w-full h-11 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-white text-sm font-semibold transition-colors cursor-pointer"
         >
-          Отправить заявку на расчёт
+          Подготовить черновик
         </button>
 
+        {draft && <div className="space-y-3"><p role="status" className="text-sm font-semibold">Черновик готов. Магазину он не отправлен.</p><label className="sr-only" htmlFor={compact?'drawer-draft':'cart-draft'}>Черновик списка</label><textarea id={compact?'drawer-draft':'cart-draft'} className="w-full border rounded-lg p-3 text-sm" rows={8} readOnly value={draft}/><button type="button" className="akb-button w-full" onClick={downloadDraft}>Скачать список</button></div>}
         <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
           <span>Или позвоните напрямую:</span>
           <a
@@ -424,15 +366,17 @@ interface CartDrawerProps extends Omit<CartContentProps, 'compact'> {
 }
 
 export function CartDrawer({ open, onCloseDrawer, ...rest }: CartDrawerProps) {
-  if (!open) return null;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const el=dialog.current;if(!el)return;
+    if(open&&!el.open)el.showModal();else if(!open&&el.open)el.close();
+    if(!open)return;
+    const prior=document.body.style.overflow;document.body.style.overflow='hidden';
+    return ()=>{document.body.style.overflow=prior;if(el.open)el.close();};
+  },[open]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex justify-end"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Список заказа"
-    >
+    <dialog ref={dialog} onCancel={()=>onCloseDrawer?.()} onClose={()=>{if(open)onCloseDrawer?.()}} className="akb-drawer" aria-label="Список заказа">
       <div
         className="fixed inset-0 bg-[#111318]/50 backdrop-blur-[2px]"
         onClick={onCloseDrawer}
@@ -457,6 +401,6 @@ export function CartDrawer({ open, onCloseDrawer, ...rest }: CartDrawerProps) {
           <CartOrderFlow {...rest} compact onCloseDrawer={onCloseDrawer} />
         </div>
       </div>
-    </div>
+    </dialog>
   );
 }
