@@ -4,3 +4,6 @@ dist
 .vercel
 qa
 *.zip
+
+.env*
+!.env.example

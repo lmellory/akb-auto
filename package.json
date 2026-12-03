@@ -8,8 +8,9 @@
     "build": "vite build && node tools/build-pwa.mjs",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "tsx src/utils/catalog.test.ts && tsx src/utils/routing.test.ts",
-    "typecheck": "tsc --noEmit"
+    "test": "tsx src/utils/catalog.test.ts && tsx src/utils/routing.test.ts && node tests/tecdoc.test.mjs && tsx src/utils/tecdoc.test.ts",
+    "typecheck": "tsc --noEmit",
+    "dev:api": "node tools/dev-tecdoc.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

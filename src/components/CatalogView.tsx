@@ -521,6 +521,8 @@ export function CatalogView({
             </div>
           </div>
 
+          {filters.q && <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2"><p className="text-sm text-slate-600">Нужны характеристики, фотографии или аналоги детали?</p><button type="button" className="text-sm font-semibold text-[#D51D3B] underline min-h-10" onClick={()=>onNavigate('/tecdoc?q='+encodeURIComponent(filters.q || ''))}>Найти артикул в TecDoc</button></div>}
+
           {/* Product Grid or Empty State */}
           {queryResult.items.length === 0 ? (
             <div className="bg-white rounded-xl border border-slate-200/85 p-10 text-center space-y-3">

@@ -1,3 +1,4 @@
+import { TecdocView } from './TecdocView';
 import { assetUrl } from '../utils/assetUrl';
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Car, Check, Search, Trash2 } from 'lucide-react';
@@ -27,7 +28,7 @@ const POPULAR_BRANDS = [
   'HONDA',
 ];
 
-export function VehiclePickerView({
+function OfflineVehiclePickerView({
   cars,
   garage,
   onSaveCar,
@@ -124,7 +125,7 @@ export function VehiclePickerView({
         <p className="text-sm text-slate-500 mt-1 max-w-2xl">
           Выберите марку, год, модель и двигатель из базы ({cars.length} марок).
           Сохранённый автомобиль автоматически подставится в ваш список заказа
-          для сверки у консультанта. Каталог пока не фильтрует детали по совместимости.
+          для сверки у консультанта. Для подбора совместимых деталей откройте вкладку TecDoc.
         </p>
       </div>
 
@@ -370,4 +371,10 @@ export function VehiclePickerView({
       </div>
     </div>
   );
+}
+
+export function VehiclePickerView(props:VehiclePickerViewProps) {
+  const [mode,setMode]=useState(()=>new URLSearchParams(window.location.hash.split('?')[1]||'').get('mode')==='garage'?'garage':'online');
+  useEffect(()=>{const sync=()=>setMode(new URLSearchParams(window.location.hash.split('?')[1]||'').get('mode')==='garage'?'garage':'online');window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[]);
+  return <div className="pb-10"><div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6"><nav aria-label="Разделы подбора" className="flex gap-2 border-b border-slate-200 pb-4 mb-6">{[['online','Подбор деталей TecDoc'],['garage','Мой гараж ('+props.garage.length+')']].map(([value,label])=><button type="button" key={value} aria-current={mode===value?'page':undefined} className={'min-h-11 px-4 py-2 rounded-lg text-sm font-semibold '+(mode===value?'bg-[#111318] text-white':'bg-white border border-slate-200')} onClick={()=>{setMode(value);props.onNavigate(value==='garage'?'/tecdoc?mode=garage':'/tecdoc');}}>{label}</button>)}</nav></div>{mode==='online'?<div className="max-w-[1280px] mx-auto px-4 sm:px-6"><TecdocView onNavigate={props.onNavigate}/></div>:<OfflineVehiclePickerView {...props}/>}</div>;
 }

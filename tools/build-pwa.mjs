@@ -14,7 +14,7 @@ const CACHE=${JSON.stringify(cache)},BASE=${JSON.stringify(base)},FILES=${JSON.s
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>(key.startsWith('akb-react-')||key.startsWith('akb-portfolio-'))&&key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',event=>{
- const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==self.location.origin)return;
+ const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith(BASE+'api/'))return;
  if(request.mode==='navigate'){
   event.respondWith(fetch(request).catch(async()=>{
    const key=decodeURIComponent(url.pathname.slice(BASE.length-1)).replace(/\\/index\\.html$/,'').replace(/\\/+$/,'');
