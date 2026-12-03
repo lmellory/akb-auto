@@ -1,7 +1,7 @@
 import { assetUrl } from './utils/assetUrl';
 import { catalogPath, readFilters } from './utils/routing';
 import { partPhotos, tecdocPartCartId, type TecdocRow } from './utils/tecdoc';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type {
   BatteryTech,
@@ -36,6 +36,7 @@ import {
   DeliveryView,
 } from './components/InfoViews';
 import { AccountView, type AuthUser } from './components/AccountView';
+import { CompareBarAndModal } from './components/CompareBarAndModal';
 
 const CART_STORAGE_KEY = 'akb_redesign_cart_v1';
 const GARAGE_STORAGE_KEY = 'akb_redesign_garage_v1';
@@ -96,6 +97,9 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [authConfigured, setAuthConfigured] = useState(true);
+  const [cloudSyncEnabled, setCloudSyncEnabled] = useState(false);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
+  const cloudSyncedUserRef = useRef<string | null>(null);
   const [authError] = useState<string | null>(() => {
     try {
       return new URLSearchParams(window.location.search).get('auth_error');
@@ -133,6 +137,8 @@ export default function App() {
       });
     } finally {
       setAuthUser(null);
+      setCloudSyncEnabled(false);
+      cloudSyncedUserRef.current = null;
     }
   }, []);
 
@@ -205,6 +211,60 @@ export default function App() {
     const timer = setTimeout(() => setToast(null), 3600);
     return () => clearTimeout(timer);
   }, [toast]);
+
+  // Hydrate and merge cloud profile (garage & cart) when signed in with Google
+  useEffect(() => {
+    if (!dataset || !authUser?.sub) return;
+    if (cloudSyncedUserRef.current === authUser.sub) return;
+    let active = true;
+    const validIds = new Set(dataset.products.map((p) => p.id));
+
+    fetch('/api/profile', { credentials: 'same-origin' })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return res.json().catch(() => null);
+      })
+      .then((data) => {
+        if (!active || !data?.enabled || !data?.authenticated) {
+          if (active) setCloudSyncEnabled(false);
+          return;
+        }
+        cloudSyncedUserRef.current = authUser.sub;
+        setCloudSyncEnabled(true);
+        if (Array.isArray(data.garage) && data.garage.length > 0) {
+          setGarage((prev) => normalizeGarageList([...prev, ...data.garage], dataset.cars));
+        }
+        if (Array.isArray(data.cart) && data.cart.length > 0) {
+          setCart((prev) => {
+            const seen = new Set(prev.map((i) => i.id));
+            const merged = [...prev, ...data.cart.filter((i: CartItem) => !seen.has(i.id))];
+            return normalizeCartItems(merged, validIds);
+          });
+        }
+      })
+      .catch(() => {
+        if (active) setCloudSyncEnabled(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [dataset, authUser]);
+
+  // Persist garage & cart changes to cloud profile
+  useEffect(() => {
+    if (!dataset || !authUser?.sub || !cloudSyncEnabled) return;
+    if (cloudSyncedUserRef.current !== authUser.sub) return;
+    const timer = setTimeout(() => {
+      fetch('/api/profile', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ garage, cart }),
+      }).catch(() => {});
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [garage, cart, dataset, authUser, cloudSyncEnabled]);
 
   const enrichedProducts = useMemo<EnrichedProduct[]>(() => {
     if (!dataset) return [];
@@ -405,6 +465,27 @@ export default function App() {
     setGarage((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
+  const handleToggleCompare = useCallback((product: EnrichedProduct) => {
+    setCompareIds((prev) => {
+      if (prev.includes(product.id)) {
+        return prev.filter((id) => id !== product.id);
+      }
+      if (prev.length >= 3) {
+        setToast({ message: 'Можно сравнить до 3 моделей одновременно' });
+        return prev;
+      }
+      return [...prev, product.id];
+    });
+  }, []);
+
+  const compareProducts = useMemo(
+    () =>
+      compareIds
+        .map((id) => productMap.get(id))
+        .filter((p): p is EnrichedProduct => Boolean(p)),
+    [compareIds, productMap],
+  );
+
   const handleFilterBrandFromArticle = useCallback((brand:string)=>applyCatalog('',{...readFilters(''),brand}),[applyCatalog]);
 
   const catalogResult = useMemo(
@@ -503,6 +584,7 @@ export default function App() {
             filters={filters}
             queryResult={catalogResult}
             cartQuantities={cartQuantities}
+            compareIds={compareIds}
             activeCar={garage[0] ?? null}
             garage={garage}
             cars={dataset.cars}
@@ -513,6 +595,7 @@ export default function App() {
             onSelectCategory={handleSelectCategory}
             onAddToCart={handleAddToCart}
             onAddTecdocPart={handleAddTecdocPart}
+            onToggleCompare={handleToggleCompare}
             onNavigate={navigate}
           />
         ) : route.view === 'product' && activeProduct ? (
@@ -560,6 +643,7 @@ export default function App() {
             user={authUser}
             loading={authLoading}
             configured={authConfigured}
+            cloudSyncEnabled={cloudSyncEnabled}
             authError={authError}
             garage={garage}
             cars={dataset.cars}
@@ -583,6 +667,15 @@ export default function App() {
         onClearCart={() => setCart([])}
         onNavigate={navigate}
         onCloseDrawer={() => setCartDrawerOpen(false)}
+      />
+
+      <CompareBarAndModal
+        products={compareProducts}
+        cartQuantities={cartQuantities}
+        onRemove={(id) => setCompareIds((prev) => prev.filter((x) => x !== id))}
+        onClear={() => setCompareIds([])}
+        onAddToCart={handleAddToCart}
+        onOpenProduct={(id) => navigate(`/product/${id}`)}
       />
 
       {/* Clean non-intrusive toast with Undo support */}

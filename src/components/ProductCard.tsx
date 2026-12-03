@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { BatteryCharging, Check, Droplets, Plus, Wrench } from 'lucide-react';
+import { BatteryCharging, Check, Droplets, Plus, Scale, Wrench } from 'lucide-react';
 import type { EnrichedProduct } from '../types/akb';
 
 interface ProductCardProps {
   product: EnrichedProduct;
   cartQuantity: number;
+  isCompared?: boolean;
+  onToggleCompare?: (product: EnrichedProduct) => void;
   onAddToCart: (product: EnrichedProduct) => void;
   onOpenProduct: (productId: string) => void;
 }
@@ -12,6 +14,8 @@ interface ProductCardProps {
 export function ProductCard({
   product,
   cartQuantity,
+  isCompared = false,
+  onToggleCompare,
   onAddToCart,
   onOpenProduct,
 }: ProductCardProps) {
@@ -99,11 +103,27 @@ export function ProductCard({
         )}
 
         {/* Baseline-aligned action row */}
-        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <span className="block text-sm font-semibold text-[#111318] whitespace-nowrap">
-              Цена по запросу
-            </span>
+        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="min-w-0 flex items-center gap-2">
+            {isBattery && onToggleCompare ? (
+              <button
+                type="button"
+                onClick={() => onToggleCompare(product)}
+                aria-pressed={isCompared}
+                className={`inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  isCompared
+                    ? 'border-[#D51D3B] bg-[#D51D3B]/8 text-[#B31630]'
+                    : 'border-slate-200 bg-[#F6F7F9] text-slate-600 hover:border-slate-300 hover:text-[#111318]'
+                }`}
+              >
+                <Scale className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span>{isCompared ? 'В сравн.' : 'Сравнить'}</span>
+              </button>
+            ) : (
+              <span className="block text-sm font-semibold text-[#111318] whitespace-nowrap">
+                Цена по запросу
+              </span>
+            )}
           </div>
 
           <button

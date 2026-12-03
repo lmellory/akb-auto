@@ -29,10 +29,16 @@ function base64UrlDecode(input) {
   return Buffer.from(input, 'base64url').toString('utf8');
 }
 
-function signSession(payload, secret) {
+export function signSession(payload, secret) {
   const body = base64UrlEncode(JSON.stringify(payload));
   const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
   return `${body}.${sig}`;
+}
+
+export function readVerifiedSession(request, { clientSecret = '', sessionSecret = '' } = {}) {
+  const signingSecret = sessionSecret || clientSecret;
+  const cookies = parseCookies(request.headers.get('cookie') || '');
+  return verifySession(cookies[SESSION_COOKIE], signingSecret);
 }
 
 function verifySession(token, secret) {

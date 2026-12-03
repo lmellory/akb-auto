@@ -26,6 +26,7 @@ interface AccountViewProps {
   user: AuthUser | null;
   loading: boolean;
   configured: boolean;
+  cloudSyncEnabled?: boolean;
   authError: string | null;
   garage: GarageCar[];
   cars: CarMake[];
@@ -71,6 +72,7 @@ export function AccountView({
   user,
   loading,
   configured,
+  cloudSyncEnabled = false,
   authError,
   garage,
   cars,
@@ -152,10 +154,17 @@ export function AccountView({
                 )}
 
                 <div className="min-w-0 space-y-1.5">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200/80 text-xs font-medium text-emerald-700">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>Google аккаунт подключён</span>
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200/80 text-xs font-medium text-emerald-700">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                      <span>Google аккаунт подключён</span>
+                    </span>
+                    <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F6F7F9] border border-slate-200/80 text-xs font-medium text-slate-600">
+                      {cloudSyncEnabled
+                        ? 'Облачная синхронизация активна'
+                        : 'Локальное сохранение в браузере'}
+                    </span>
+                  </div>
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111318] truncate">
                     {user.name}
                   </h2>

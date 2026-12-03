@@ -21,6 +21,7 @@ import {
   type TecdocRow,
 } from '../utils/tecdoc';
 import { ProductCard } from './ProductCard';
+import { BatteryWizard } from './BatteryWizard';
 
 interface CatalogViewProps {
   categories: Category[];
@@ -30,6 +31,7 @@ interface CatalogViewProps {
   filters: CatalogFilters;
   queryResult: QueryResult;
   cartQuantities: Record<string, number>;
+  compareIds?: string[];
   activeCar: GarageCar | null;
   garage?: GarageCar[];
   cars?: CarMake[];
@@ -38,6 +40,7 @@ interface CatalogViewProps {
   onSelectCategory: (categoryId: string) => void;
   onAddToCart: (product: EnrichedProduct) => void;
   onAddTecdocPart?: (part: TecdocRow) => void;
+  onToggleCompare?: (product: EnrichedProduct) => void;
   onNavigate: (hashPath: string) => void;
 }
 
@@ -87,6 +90,7 @@ export function CatalogView({
   filters,
   queryResult,
   cartQuantities,
+  compareIds = [],
   activeCar,
   garage = [],
   cars = [],
@@ -95,6 +99,7 @@ export function CatalogView({
   onSelectCategory,
   onAddToCart,
   onAddTecdocPart,
+  onToggleCompare,
   onNavigate,
 }: CatalogViewProps) {
   const currentCatObj = categories.find((c) => c.id === activeCategory);
@@ -354,6 +359,10 @@ export function CatalogView({
 
         {/* Main catalog region */}
         <section aria-label="Товары каталога" className="lg:col-span-9 space-y-5">
+          {isBatteries && (
+            <BatteryWizard filters={filters} onApply={onUpdateFilters} />
+          )}
+
           {/* Technical Filter Panel — no duplicate search bar! */}
           <div className="bg-white rounded-xl border border-slate-200/85 p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -749,6 +758,8 @@ export function CatalogView({
                   key={product.id}
                   product={product}
                   cartQuantity={cartQuantities[product.id] ?? 0}
+                  isCompared={compareIds.includes(product.id)}
+                  onToggleCompare={onToggleCompare}
                   onAddToCart={onAddToCart}
                   onOpenProduct={(id) => onNavigate(`/product/${id}`)}
                 />
