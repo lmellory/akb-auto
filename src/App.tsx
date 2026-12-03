@@ -503,6 +503,7 @@ export default function App() {
             configured={authConfigured}
             authError={authError}
             garageCount={garage.length}
+            activeCar={garage[0] ?? null}
             cartCount={cartTotalCount}
             onLogout={handleLogout}
             onNavigate={navigate}
