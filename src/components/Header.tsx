@@ -10,8 +10,10 @@ import {
   LayoutGrid,
   Car,
   Zap,
+  User,
 } from 'lucide-react';
 import { STORE_INFO } from '../constants/assets';
+import type { AuthUser } from './AccountView';
 
 export type ActiveRoute =
   | 'home'
@@ -31,6 +33,7 @@ interface HeaderProps {
   searchQuery: string;
   cartCount: number;
   garageCount: number;
+  authUser?: AuthUser | null;
   onNavigate: (hashPath: string) => void;
   onSearchSubmit: (query: string) => void;
   onOpenCartDrawer: () => void;
@@ -42,6 +45,7 @@ export function Header({
   searchQuery,
   cartCount,
   garageCount,
+  authUser = null,
   onNavigate,
   onSearchSubmit,
   onOpenCartDrawer,
@@ -212,6 +216,31 @@ export function Header({
             >
               <Phone className="w-4 h-4" />
             </a>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('/account')}
+              aria-label={authUser ? `Профиль: ${authUser.name}` : 'Войти в личный кабинет'}
+              className={`inline-flex items-center justify-center gap-2 h-10 px-2.5 sm:px-3 rounded-lg border text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeRoute === 'account'
+                  ? 'border-[#D51D3B] bg-[#D51D3B]/5 text-[#111318]'
+                  : 'border-slate-200 bg-white hover:bg-[#F4F5F7] text-[#111318]'
+              }`}
+            >
+              {authUser?.picture ? (
+                <img
+                  src={authUser.picture}
+                  alt={authUser.name}
+                  referrerPolicy="no-referrer"
+                  className="w-5 h-5 rounded-full object-cover shrink-0"
+                />
+              ) : (
+                <User className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+              )}
+              <span className="hidden xl:inline max-w-[110px] truncate">
+                {authUser ? authUser.name.split(' ')[0] : 'Войти'}
+              </span>
+            </button>
 
             <button
               type="button"

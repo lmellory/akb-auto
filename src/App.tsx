@@ -34,6 +34,7 @@ import {
   ContactsView,
   DeliveryView,
 } from './components/InfoViews';
+import { AccountView, type AuthUser } from './components/AccountView';
 
 const CART_STORAGE_KEY = 'akb_redesign_cart_v1';
 const GARAGE_STORAGE_KEY = 'akb_redesign_garage_v1';
@@ -91,6 +92,48 @@ export default function App() {
     message: string;
     undoItem?: CartItem;
   } | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authConfigured, setAuthConfigured] = useState(true);
+  const [authError] = useState<string | null>(() => {
+    try {
+      return new URLSearchParams(window.location.search).get('auth_error');
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/google?action=session', { credentials: 'same-origin' })
+      .then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        if (!active) return;
+        setAuthUser(data.authenticated ? data.user : null);
+        setAuthConfigured(data.configured !== false);
+      })
+      .catch(() => {
+        if (active) setAuthConfigured(false);
+      })
+      .finally(() => {
+        if (active) setAuthLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/google?action=logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+    } finally {
+      setAuthUser(null);
+    }
+  }, []);
 
   const loadCatalog = useCallback(async () => {
     setLoadError(null);
@@ -356,6 +399,7 @@ export default function App() {
         searchQuery={filters.q || ''}
         cartCount={cartTotalCount}
         garageCount={garage.length}
+        authUser={authUser}
         onNavigate={navigate}
         onSearchSubmit={handleSearchSubmit}
         onOpenCartDrawer={() => setCartDrawerOpen(true)}
@@ -453,7 +497,16 @@ export default function App() {
             onFilterBrand={handleFilterBrandFromArticle}
           />
         ) : route.view === 'account' ? (
-          <section className="max-w-xl mx-auto p-8 space-y-4"><h1 className="text-3xl font-bold">Личный кабинет</h1><p>Вход по телефону и Google пока не подключён. Можно пользоваться каталогом без регистрации.</p><button className="akb-button" onClick={()=>navigate('/catalog')}>Открыть каталог</button></section>
+          <AccountView
+            user={authUser}
+            loading={authLoading}
+            configured={authConfigured}
+            authError={authError}
+            garageCount={garage.length}
+            cartCount={cartTotalCount}
+            onLogout={handleLogout}
+            onNavigate={navigate}
+          />
         ) : (
           <section className="max-w-xl mx-auto p-8 space-y-4"><h1 className="text-3xl font-bold">Страница не найдена</h1><p>Проверьте адрес или откройте каталог.</p><button className="akb-button" onClick={()=>navigate('/catalog')}>Перейти в каталог</button></section>
         )}
