@@ -34,6 +34,15 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Smooth horizontal chip strips without loud scrollbars */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
 
 :root{scrollbar-color:#aab3bd #f6f7f9;scrollbar-width:auto;scrollbar-gutter:stable}
 *::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-thumb{background:#aab3bd;border:2px solid #f6f7f9;border-radius:10px}*::-webkit-scrollbar-track{background:#f6f7f9}

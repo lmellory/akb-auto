@@ -68,14 +68,14 @@ export function Header({
     <>
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         {/* Ultra-slim utility info bar — desktop only so mobile stays compact (<15% height) */}
-        <div className="hidden md:block bg-[#111318] text-slate-300 text-xs">
+        <div className="hidden md:block bg-[#F6F7F9] text-slate-600 text-xs border-b border-slate-200/70">
           <div className="max-w-[1280px] mx-auto px-6 h-8 flex items-center justify-between gap-6">
             <div className="flex items-center gap-5 min-w-0">
               <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
                 <MapPin className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
                 <span>{STORE_INFO.fullAddress}</span>
               </span>
-              <span className="inline-flex items-center gap-1.5 text-slate-400 whitespace-nowrap">
+              <span className="inline-flex items-center gap-1.5 text-slate-500 whitespace-nowrap">
                 <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{STORE_INFO.scheduleShort}</span>
               </span>
@@ -83,7 +83,7 @@ export function Header({
             <div className="flex items-center gap-5 shrink-0">
               <a
                 href={STORE_INFO.phoneHref}
-                className="inline-flex items-center gap-1.5 text-white font-medium hover:text-[#FF4D6D] transition-colors whitespace-nowrap font-mono-num"
+                className="inline-flex items-center gap-1.5 text-[#111318] font-semibold hover:text-[#D51D3B] transition-colors whitespace-nowrap font-mono-num"
               >
                 <Phone className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
                 {STORE_INFO.phoneDisplay}
@@ -101,7 +101,7 @@ export function Header({
               e.preventDefault();
               onNavigate('/');
             }}
-            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D51D3B] rounded-lg"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-[#D51D3B] rounded-lg"
             aria-label="AKB — главная страница"
           >
             <span className="w-9 h-9 rounded-lg bg-[#D51D3B] text-white flex items-center justify-center shadow-xs group-hover:bg-[#B31630] transition-colors">
