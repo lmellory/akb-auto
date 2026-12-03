@@ -70,9 +70,19 @@ export interface GarageCar {
   variantName?: string;
 }
 
+export interface CartCustomProduct {
+  id: string;
+  article: string;
+  brand: string;
+  name: string;
+  imageSrc?: string | null;
+  tecdocId?: string;
+}
+
 export interface CartItem {
   id: string;
   quantity: number;
+  custom?: CartCustomProduct;
 }
 
 export interface PageArticle {

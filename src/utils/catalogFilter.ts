@@ -135,16 +135,53 @@ export function filterCatalogProducts(
 
 export function normalizeCartItems(raw: unknown, validIds: Set<string>): CartItem[] {
   if (!Array.isArray(raw)) return [];
-  const map = new Map<string, number>();
+  const map = new Map<string, CartItem>();
   for (const item of raw) {
     if (!item || typeof item !== 'object') continue;
-    const id = (item as { id?: unknown }).id;
-    const qty = Number((item as { quantity?: unknown }).quantity);
-    if (typeof id !== 'string' || !validIds.has(id)) continue;
-    if (!Number.isFinite(qty) || qty < 1) continue;
-    map.set(id, Math.min(99, (map.get(id) ?? 0) + Math.floor(qty)));
+    const rec = item as Partial<CartItem>;
+    const id = rec.id;
+    const qty = Number(rec.quantity);
+    if (typeof id !== 'string' || !Number.isFinite(qty) || qty < 1) continue;
+
+    const isStoreItem = validIds.has(id);
+    const custom = rec.custom;
+    const isValidCustom =
+      id.startsWith('tecdoc:') &&
+      custom &&
+      typeof custom === 'object' &&
+      typeof custom.article === 'string' &&
+      typeof custom.brand === 'string' &&
+      typeof custom.name === 'string' &&
+      custom.name.trim().length > 0;
+
+    if (!isStoreItem && !isValidCustom) continue;
+
+    const prev = map.get(id);
+    const nextQty = Math.min(99, (prev?.quantity ?? 0) + Math.floor(qty));
+    if (isValidCustom && custom) {
+      map.set(id, {
+        id,
+        quantity: nextQty,
+        custom: {
+          id,
+          article: custom.article.slice(0, 80),
+          brand: custom.brand.slice(0, 80),
+          name: custom.name.slice(0, 200),
+          imageSrc:
+            typeof custom.imageSrc === 'string' && custom.imageSrc.startsWith('https://')
+              ? custom.imageSrc
+              : null,
+          tecdocId:
+            typeof custom.tecdocId === 'string' && /^\d{1,12}$/.test(custom.tecdocId)
+              ? custom.tecdocId
+              : undefined,
+        },
+      });
+    } else {
+      map.set(id, { id, quantity: nextQty });
+    }
   }
-  return [...map.entries()].map(([id, quantity]) => ({ id, quantity }));
+  return [...map.values()];
 }
 
 export function getModelYears(models: CarModel[], currentYear = new Date().getFullYear()): number[] {

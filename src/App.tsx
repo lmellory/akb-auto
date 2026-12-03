@@ -1,5 +1,6 @@
 import { assetUrl } from './utils/assetUrl';
 import { catalogPath, readFilters } from './utils/routing';
+import { partPhotos, tecdocPartCartId, type TecdocRow } from './utils/tecdoc';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { RotateCcw } from 'lucide-react';
 import type {
@@ -262,7 +263,33 @@ export default function App() {
     const lines: HydratedCartLine[] = [];
     for (const item of cart) {
       const product = productMap.get(item.id);
-      if (product) lines.push({ product, quantity: item.quantity });
+      if (product) {
+        lines.push({ product, quantity: item.quantity });
+        continue;
+      }
+      if (item.custom) {
+        lines.push({
+          product: {
+            id: item.id,
+            article: item.custom.article,
+            brand: item.custom.brand,
+            name: item.custom.name,
+            displayTitle: `${item.custom.brand} — ${item.custom.name}`,
+            quantity: '',
+            available: true,
+            categories: [],
+            price: null,
+            imageSrc: item.custom.imageSrc ?? null,
+            batterySpecs: null,
+            oilSpecs: null,
+            specChips: ['Под заказ · TecDoc'],
+            sourcePath: item.custom.tecdocId
+              ? `/tecdoc?part=${item.custom.tecdocId}`
+              : `/tecdoc?q=${encodeURIComponent(item.custom.article)}`,
+          },
+          quantity: item.quantity,
+        });
+      }
     }
     return lines;
   }, [cart, productMap]);
@@ -304,6 +331,33 @@ export default function App() {
     [handleAddToCartWithQty],
   );
 
+  const handleAddTecdocPart = useCallback((part: TecdocRow) => {
+    const id = tecdocPartCartId(part);
+    const brand = String(part.SUP_BRAND || part.ART_SUP_BRAND || 'TecDoc').trim();
+    const article = String(part.ART_ARTICLE_NR || '').trim();
+    const name = String(part.ART_PRODUCT_NAME || article || 'Запчасть').trim();
+    const imageSrc = partPhotos(part)[0] ?? null;
+    const tecdocId = part.ART_ID ? String(part.ART_ID) : undefined;
+
+    setCart((prev) => {
+      const existing = prev.find((item) => item.id === id);
+      if (existing) {
+        return prev.map((item) =>
+          item.id === id ? { ...item, quantity: Math.min(99, item.quantity + 1) } : item,
+        );
+      }
+      return [
+        ...prev,
+        {
+          id,
+          quantity: 1,
+          custom: { id, article, brand, name, imageSrc, tecdocId },
+        },
+      ];
+    });
+    setToast({ message: `Добавлено в список: ${brand} ${article || name}` });
+  }, []);
+
   const handleUpdateCartQty = useCallback((id: string, delta: number) => {
     setCart((prev) => {
       const target = prev.find((i) => i.id === id);
@@ -325,7 +379,7 @@ export default function App() {
       setCart((prev) => prev.filter((i) => i.id !== id));
       if (existing) {
         setToast({
-          message: `Удалено: ${product?.displayTitle || 'позиция'}`,
+          message: `Удалено: ${product?.displayTitle || existing.custom?.name || 'позиция'}`,
           undoItem: existing,
         });
       }
@@ -458,6 +512,7 @@ export default function App() {
             onResetFilters={handleResetFilters}
             onSelectCategory={handleSelectCategory}
             onAddToCart={handleAddToCart}
+            onAddTecdocPart={handleAddTecdocPart}
             onNavigate={navigate}
           />
         ) : route.view === 'product' && activeProduct ? (
@@ -474,8 +529,10 @@ export default function App() {
           <VehiclePickerView
             cars={dataset.cars}
             garage={garage}
+            cartQuantities={cartQuantities}
             onSaveCar={handleSaveCar}
             onRemoveCar={handleRemoveCar}
+            onAddTecdocPart={handleAddTecdocPart}
             onNavigate={navigate}
           />
         ) : route.view === 'cart' ? (

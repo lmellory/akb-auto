@@ -158,43 +158,41 @@ export function Header({
           {/* Zone 2: Clean single-line text nav links */}
           <nav
             aria-label="Основная навигация"
-            className="hidden lg:flex items-center gap-6 text-sm font-medium"
+            className="hidden lg:flex items-center gap-4 xl:gap-5 text-sm font-medium"
           >
-            {[
-              { label: 'Каталог', path: '/catalog', route: 'catalog' as const },
-              { label: 'Аккумуляторы', path: '/catalog/batteries', route: 'catalog' as const },
-              {
-                label: garageCount > 0 ? `Моё авто (${garageCount})` : 'Моё авто',
-                path: '/tecdoc',
-                route: 'tecdoc' as const,
-              },
-              { label: 'Доставка', path: '/delivery', route: 'delivery' as const },
-              { label: 'Контакты', path: '/contacts', route: 'contacts' as const },
-            ].map((item) => {
-              const isActive =
-                item.path === '/catalog/batteries'
-                  ? activeRoute === 'catalog' && activeCategory === 'batteries'
-                  : item.path === '/catalog'
-                    ? activeRoute === 'catalog' && activeCategory !== 'batteries'
-                    : activeRoute === item.route;
-              return (
-                <a
-                  key={item.path}
-                  href={`#${item.path}`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    onNavigate(item.path);
-                  }}
-                  className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
-                    isActive
-                      ? 'text-[#111318] border-[#D51D3B]'
-                      : 'text-slate-600 border-transparent hover:text-[#111318] hover:border-slate-300'
-                  }`}
-                >
-                  {item.label}
-                </a>
-              );
-            })}
+            {(() => {
+              const isGarageMode =
+                activeRoute === 'tecdoc' &&
+                new URLSearchParams(window.location.hash.split('?')[1] || '').get('mode') === 'garage';
+              return [
+                { label: 'Каталог', path: '/catalog', active: activeRoute === 'catalog' && activeCategory !== 'batteries' },
+                { label: 'Аккумуляторы', path: '/catalog/batteries', active: activeRoute === 'catalog' && activeCategory === 'batteries' },
+                { label: 'Подбор по авто', path: '/tecdoc', active: activeRoute === 'tecdoc' && !isGarageMode },
+                {
+                  label: garageCount > 0 ? `Гараж (${garageCount})` : 'Гараж',
+                  path: '/tecdoc?mode=garage',
+                  active: isGarageMode,
+                },
+                { label: 'Доставка', path: '/delivery', active: activeRoute === 'delivery' },
+                { label: 'Контакты', path: '/contacts', active: activeRoute === 'contacts' },
+              ];
+            })().map((item) => (
+              <a
+                key={item.path}
+                href={`#${item.path}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate(item.path);
+                }}
+                className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                  item.active
+                    ? 'text-[#111318] border-[#D51D3B]'
+                    : 'text-slate-600 border-transparent hover:text-[#111318] hover:border-slate-300'
+                }`}
+              >
+                {item.label}
+              </a>
+            ))}
           </nav>
 
           {/* Zone 3: Mobile search trigger + Primary Cart/List CTA */}
@@ -301,7 +299,7 @@ export function Header({
         {[
           { label: 'Главная', path: '/', icon: Home, active: activeRoute === 'home' },
           { label: 'Каталог', path: '/catalog', icon: LayoutGrid, active: activeRoute === 'catalog' || activeRoute === 'product' },
-          { label: 'Моё авто', path: '/tecdoc', icon: Car, active: activeRoute === 'tecdoc' },
+          { label: 'Подбор авто', path: '/tecdoc', icon: Car, active: activeRoute === 'tecdoc' },
           { label: 'Список', path: '/cart', icon: ShoppingBag, active: activeRoute === 'cart', badge: cartCount },
         ].map((tab) => {
           const Icon = tab.icon;

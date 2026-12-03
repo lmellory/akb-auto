@@ -116,13 +116,17 @@ function CartOrderFlow({
         )}
 
         <div className="bg-white rounded-xl border border-slate-200/85 divide-y divide-slate-100">
-          {lines.map(({ product, quantity }) => (
+          {lines.map(({ product, quantity }) => {
+            const targetPath = product.id.startsWith('tecdoc:')
+              ? product.sourcePath || `/tecdoc?q=${encodeURIComponent(product.article)}`
+              : `/product/${product.id}`;
+            return (
             <div key={product.id} className="p-4 flex items-center gap-3.5">
               <button
                 type="button"
                 onClick={() => {
                   onCloseDrawer?.();
-                  onNavigate(`/product/${product.id}`);
+                  onNavigate(targetPath);
                 }}
                 className="w-16 h-16 rounded-lg bg-[#F6F7F9] border border-slate-100 p-1.5 flex items-center justify-center shrink-0 cursor-pointer"
               >
@@ -147,7 +151,7 @@ function CartOrderFlow({
                   type="button"
                   onClick={() => {
                     onCloseDrawer?.();
-                    onNavigate(`/product/${product.id}`);
+                    onNavigate(targetPath);
                   }}
                   className="text-sm font-semibold text-[#111318] hover:text-[#D51D3B] text-left line-clamp-1 cursor-pointer"
                 >
@@ -193,7 +197,8 @@ function CartOrderFlow({
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         <button

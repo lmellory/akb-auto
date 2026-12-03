@@ -1,4 +1,5 @@
-import { ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal, X, Car } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, Car, ChevronLeft, ChevronRight, RotateCcw, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import type {
   BatteryTech,
   CapacityBucket,
@@ -11,7 +12,14 @@ import type {
   Polarity,
 } from '../types/akb';
 import type { QueryResult } from '../utils/catalogFilter';
-import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
+import {
+  garageCarToTecdocSelection,
+  partPhotos,
+  rankSearchResults,
+  tecdocPartCartId,
+  tecdocPath,
+  type TecdocRow,
+} from '../utils/tecdoc';
 import { ProductCard } from './ProductCard';
 
 interface CatalogViewProps {
@@ -29,6 +37,7 @@ interface CatalogViewProps {
   onResetFilters: () => void;
   onSelectCategory: (categoryId: string) => void;
   onAddToCart: (product: EnrichedProduct) => void;
+  onAddTecdocPart?: (part: TecdocRow) => void;
   onNavigate: (hashPath: string) => void;
 }
 
@@ -85,12 +94,43 @@ export function CatalogView({
   onResetFilters,
   onSelectCategory,
   onAddToCart,
+  onAddTecdocPart,
   onNavigate,
 }: CatalogViewProps) {
   const currentCatObj = categories.find((c) => c.id === activeCategory);
   const heading = currentCatObj ? currentCatObj.name : 'Весь каталог';
   const isBatteries = activeCategory === 'batteries';
   const isOils = activeCategory === 'oils';
+  const searchQuery = (filters.q || '').trim();
+  const [tecdocHits, setTecdocHits] = useState<TecdocRow[]>([]);
+  const [tecdocLoading, setTecdocLoading] = useState(false);
+
+  useEffect(() => {
+    const canSearchTecdoc = (!import.meta.env.PROD || import.meta.env.BASE_URL === '/') && searchQuery.length >= 2;
+    if (!canSearchTecdoc) {
+      setTecdocHits([]);
+      setTecdocLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    setTecdocLoading(true);
+    fetch(`/api/tecdoc?op=search&q=${encodeURIComponent(searchQuery)}`, { signal: controller.signal })
+      .then(async (res) => {
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success || !Array.isArray(json.data?.list)) return [];
+        return rankSearchResults(json.data.list, searchQuery, '').slice(0, 4);
+      })
+      .then((items) => {
+        if (!controller.signal.aborted) setTecdocHits(items);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setTecdocHits([]);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setTecdocLoading(false);
+      });
+    return () => controller.abort();
+  }, [searchQuery]);
 
   const hasActiveTechnicalFilters = Boolean(
     filters.q ||
@@ -583,7 +623,103 @@ export function CatalogView({
             </div>
           )}
 
-          {filters.q && <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2"><p className="text-sm text-slate-600">Нужны характеристики, фотографии или аналоги детали?</p><button type="button" className="text-sm font-semibold text-[#D51D3B] underline min-h-10" onClick={()=>onNavigate('/tecdoc?q='+encodeURIComponent(filters.q || ''))}>Найти артикул в TecDoc</button></div>}
+          {filters.q && (
+            <div className="bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-[#D51D3B]">
+                    Онлайн-поиск TecDoc
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    {tecdocLoading
+                      ? `Ищем «${filters.q}» в базе TecDoc…`
+                      : tecdocHits.length > 0
+                        ? `Найдены детали по артикулу «${filters.q}» (фотографии, аналоги и подбор)`
+                        : `Нужны характеристики, фотографии или аналоги для «${filters.q}»?`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#D51D3B] hover:underline min-h-9 cursor-pointer"
+                  onClick={() => onNavigate('/tecdoc?q=' + encodeURIComponent(filters.q || ''))}
+                >
+                  <span>Открыть все в TecDoc</span>
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              {tecdocHits.length > 0 && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
+                  {tecdocHits.map((part, idx) => {
+                    const photo = partPhotos(part)[0];
+                    const brand = String(part.SUP_BRAND || part.ART_SUP_BRAND || '');
+                    const cartId = tecdocPartCartId(part);
+                    const inCart = cartQuantities[cartId] || 0;
+                    return (
+                      <div
+                        key={`${String(part.ART_ID || idx)}-${brand}`}
+                        className="rounded-xl border border-slate-200 bg-[#F6F7F9] p-3 flex flex-col justify-between gap-2.5"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="w-14 h-14 rounded-lg bg-white border border-slate-200/80 p-1 flex items-center justify-center shrink-0 overflow-hidden">
+                            {photo ? (
+                              <img
+                                src={photo}
+                                alt={part.ART_PRODUCT_NAME || part.ART_ARTICLE_NR}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-full object-contain"
+                              />
+                            ) : (
+                              <span className="text-[10px] font-mono-num text-slate-400">
+                                {brand || 'TD'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-semibold text-[#D51D3B] truncate">
+                              {brand}
+                            </p>
+                            <p className="text-xs font-semibold text-[#111318] line-clamp-2">
+                              {part.ART_PRODUCT_NAME || 'Запчасть'}
+                            </p>
+                            <p className="text-[11px] font-mono-num text-slate-500 mt-0.5 truncate">
+                              Арт. {part.ART_ARTICLE_NR}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {onAddTecdocPart && (
+                            <button
+                              type="button"
+                              onClick={() => onAddTecdocPart(part)}
+                              className="flex-1 h-8 px-2.5 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-white text-xs font-semibold inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+                            >
+                              <ShoppingBag className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>{inCart > 0 ? `В списке (${inCart})` : 'В список'}</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onNavigate(
+                                part.ART_ID
+                                  ? `/tecdoc?part=${encodeURIComponent(String(part.ART_ID))}`
+                                  : `/tecdoc?q=${encodeURIComponent(filters.q || '')}&brand=${encodeURIComponent(brand)}`,
+                              )
+                            }
+                            className="h-8 px-2.5 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-[#111318] transition-colors cursor-pointer"
+                          >
+                            Детали
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Product Grid or Empty State */}
           {queryResult.items.length === 0 ? (

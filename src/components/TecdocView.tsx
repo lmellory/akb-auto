@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, Car, ImageOff, Search, RotateCcw} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Car, ImageOff, Plus, RotateCcw, Search, ShoppingBag} from 'lucide-react';
 import type {CarMake, GarageCar} from '../types/akb';
-import {categoryTrail,childCategories,findQuickServiceCategories,formatGeneration,garageCarToTecdocSelection,partPhotos,rankSearchResults,readTecdocSelection,tecdocPath,type TecdocRow,type TecdocSelection} from '../utils/tecdoc';
+import {categoryTrail,childCategories,findQuickServiceCategories,formatGeneration,garageCarToTecdocSelection,partPhotos,rankSearchResults,readTecdocSelection,tecdocPartCartId,tecdocPath,type TecdocRow,type TecdocSelection} from '../utils/tecdoc';
 import {STORE_INFO} from '../constants/assets';
 
 const CONTROL = 'min-w-0 w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#D51D3B] focus:outline-none focus:ring-2 focus:ring-[#D51D3B]/15 disabled:opacity-50';
@@ -37,17 +37,20 @@ function Photo({src,name}:{src?:string;name:string}) {
   useEffect(()=>setFailed(false),[src]);
   return <div className="aspect-square bg-white flex items-center justify-center overflow-hidden rounded-xl p-5">{src&&!failed?<img src={src} alt={name} loading="lazy" referrerPolicy="no-referrer" className="w-full h-full object-contain" onError={()=>setFailed(true)}/>:<div className="text-slate-400 text-center text-xs space-y-2"><ImageOff className="mx-auto" size={32}/><p>Фото не предоставлено</p></div>}</div>;
 }
-function PartCard({part,onOpen,onBrand}:{part:TecdocRow;onOpen:(id:string)=>void;onBrand:(brand:string)=>void}) {
+function PartCard({part,onOpen,onBrand,onAddPart,cartQty=0}:{part:TecdocRow;onOpen:(id:string)=>void;onBrand:(brand:string)=>void;onAddPart?:(part:TecdocRow)=>void;cartQty?:number}) {
   return <article className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
     {part.ART_ID?<button className="text-left" type="button" aria-label={'Подробнее: '+(part.SUP_BRAND || part.ART_SUP_BRAND)+' '+part.ART_ARTICLE_NR} onClick={()=>onOpen(String(part.ART_ID))}><Photo src={partPhotos(part)[0]} name={part.ART_PRODUCT_NAME || part.ART_ARTICLE_NR}/></button>:null}
     <div className="p-4 flex flex-col flex-1 gap-2"><p className="text-xs font-semibold text-[#D51D3B]">{(part.SUP_BRAND || part.ART_SUP_BRAND)}</p><h3 className="font-semibold text-slate-900 break-words">{part.ART_PRODUCT_NAME || 'Запчасть'}</h3><p className="text-sm text-slate-600 break-all">Арт. {part.ART_ARTICLE_NR}</p>
       {part.TERM_OF_USE && <p className="text-xs bg-amber-50 text-amber-900 rounded p-2">{part.TERM_OF_USE}</p>}
       <p className="text-xs text-slate-500 mt-auto pt-2">Цену и наличие уточняйте в магазине</p>
-      <button type="button" className={BUTTON+' w-full mt-2'} onClick={()=>part.ART_ID?onOpen(String(part.ART_ID)):onBrand((part.SUP_BRAND || part.ART_SUP_BRAND))}>{part.ART_ID?'Подробнее':'Показать позиции бренда'}<ArrowRight size={16}/></button>
+      <div className="flex flex-col gap-2 mt-2">
+        {onAddPart && <button type="button" onClick={()=>onAddPart(part)} className="inline-flex items-center justify-center gap-2 min-h-10 px-4 py-2 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-white text-sm font-semibold transition-colors cursor-pointer"><ShoppingBag size={15}/><span>{cartQty>0?`В списке (${cartQty}) · +1`:'В список заказа'}</span></button>}
+        <button type="button" className={BUTTON+' w-full'} onClick={()=>part.ART_ID?onOpen(String(part.ART_ID)):onBrand((part.SUP_BRAND || part.ART_SUP_BRAND))}>{part.ART_ID?'Подробнее':'Показать позиции бренда'}<ArrowRight size={16}/></button>
+      </div>
     </div>
   </article>;
 }
-function TecdocDetail({id,type,onBack,onNavigate,onOpen}:{id:string;type:string;onBack:()=>void;onNavigate:(path:string)=>void;onOpen:(id:string)=>void}) {
+function TecdocDetail({id,type,onBack,onNavigate,onOpen,onAddPart,cartQuantities={}}:{id:string;type:string;onBack:()=>void;onNavigate:(path:string)=>void;onOpen:(id:string)=>void;onAddPart?:(part:TecdocRow)=>void;cartQuantities?:Record<string,number>}) {
   const detail=useTecdoc('part',{id,type});
   const [tab,setTab]=useState('info');
   const [photo,setPhoto]=useState(0);
@@ -59,6 +62,7 @@ function TecdocDetail({id,type,onBack,onNavigate,onOpen}:{id:string;type:string;
   const fit=useTecdoc('applicability',{id,type},tab==='fit');
   useEffect(()=>{if(part)titleRef.current?.focus();},[part]);
   const photos=part?partPhotos(part):[];
+  const detailCartQty=part?(cartQuantities[tecdocPartCartId(part)]||0):0;
   return <section className="space-y-6" aria-label="Карточка TecDoc">
     <button className="inline-flex gap-2 items-center min-h-11 text-sm font-medium" type="button" onClick={onBack}><ArrowLeft size={18}/>К результатам</button>
     <RequestState request={detail}/>
@@ -67,7 +71,9 @@ function TecdocDetail({id,type,onBack,onNavigate,onOpen}:{id:string;type:string;
       <div className="grid md:grid-cols-2 gap-5 md:gap-8">
         <div><Photo src={photos[photo]} name={part.ART_PRODUCT_NAME}/>{photos.length>1&&<div className="flex gap-2 overflow-x-auto mt-3 pb-2">{photos.map((src,i)=><button key={src} type="button" onClick={()=>setPhoto(i)} aria-label={'Фото '+(i+1)} aria-pressed={i===photo} className={'w-16 h-16 shrink-0 bg-white rounded-lg p-2 border-2 '+(i===photo?'border-[#D51D3B]':'border-slate-200')}><img src={src} alt="" className="object-contain w-full h-full" referrerPolicy="no-referrer"/></button>)}</div>}</div>
         <div className="space-y-4"><p className="text-[#D51D3B] font-semibold">{(part.SUP_BRAND || part.ART_SUP_BRAND)}</p><h1 tabIndex={-1} ref={titleRef} className="font-display text-3xl font-bold text-slate-950">{part.ART_PRODUCT_NAME}</h1><p className="text-lg font-medium break-all">Артикул: {part.ART_ARTICLE_NR}</p><button type="button" className="text-sm underline min-h-10" onClick={async()=>{try{await navigator.clipboard.writeText((part.SUP_BRAND || part.ART_SUP_BRAND)+' '+part.ART_ARTICLE_NR);setCopied(true);}catch{setCopied(false);}}}>{copied?'Артикул скопирован':'Скопировать бренд и артикул'}</button>
-          <div className="bg-white border border-slate-200 p-4 rounded-xl space-y-3"><p className="text-sm text-slate-600">Данные каталога TecDoc. Цену, наличие и совместимость по VIN подтвердит консультант.</p><button type="button" className={BUTTON+' w-full'} onClick={()=>onNavigate('/catalog?q='+encodeURIComponent(part.ART_ARTICLE_NR))}>Найти в ассортименте магазина</button><a href={STORE_INFO.phoneHref} className="block text-center font-semibold text-sm py-2">Уточнить: {STORE_INFO.phoneDisplay}</a></div>
+          <div className="bg-white border border-slate-200 p-4 rounded-xl space-y-3"><p className="text-sm text-slate-600">Данные каталога TecDoc. Цену, наличие и совместимость по VIN подтвердит консультант.</p>
+            {onAddPart && <button type="button" onClick={()=>onAddPart(part)} className="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-white text-sm font-semibold w-full transition-colors cursor-pointer"><Plus size={16}/><span>{detailCartQty>0?`В списке заказа (${detailCartQty}) · Добавить ещё`:'Добавить в список заказа'}</span></button>}
+            <button type="button" className={BUTTON+' w-full'} onClick={()=>onNavigate('/catalog?q='+encodeURIComponent(part.ART_ARTICLE_NR))}>Найти в ассортименте магазина</button><a href={STORE_INFO.phoneHref} className="block text-center font-semibold text-sm py-2">Уточнить: {STORE_INFO.phoneDisplay}</a></div>
           {part.TERM_OF_USE&&<p className="text-sm p-3 bg-amber-50 text-amber-900 rounded-lg">Условия применения: {part.TERM_OF_USE}</p>}
           {part.ART_INFO&&<div className="text-sm text-slate-600">{Array.isArray(part.ART_INFO)?part.ART_INFO.map((r:TecdocRow,i:number)=><p key={i}>{r.text}</p>):String(part.ART_INFO)}</div>}
         </div>
@@ -78,12 +84,12 @@ function TecdocDetail({id,type,onBack,onNavigate,onOpen}:{id:string;type:string;
         {part.EAN_NUMBERS&&<p className="text-sm break-all">EAN: {part.EAN_NUMBERS}</p>}
       </div>}
       {tab==='fit'&&<div className="bg-white p-4 sm:p-6 rounded-xl"><RequestState request={fit}/>{fit.data&&<><h2 className="font-semibold mb-4">Применимость по данным TecDoc</h2>{Object.entries(fit.data.list || {}).map(([make,models])=><details key={make} className="border-b border-slate-200 py-3"><summary className="cursor-pointer font-semibold min-h-8">{make} ({Array.isArray(models)?models.length:0})</summary><ul className="text-sm text-slate-600 space-y-2 pt-2">{Array.isArray(models)&&models.map((m:TecdocRow,i:number)=><li key={i}>{m.MODEL || m.NAME || m.SERIES}</li>)}</ul></details>)}{!Object.keys(fit.data.list || {}).length&&<p className="text-sm text-slate-500">Список применимости не предоставлен.</p>}<p className="text-xs text-slate-500 mt-4">Уточняйте модификацию, дату производства и условия установки по VIN.</p></>}</div>}
-      {tab==='analogs'&&<><RequestState request={analogs}/>{analogs.data&&<><h2 className="font-semibold">Аналоги по данным TecDoc</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{(analogs.data.list || []).map((p:TecdocRow,i:number)=><PartCard key={String(p.ART_ID)+'-'+i} part={p} onOpen={onOpen} onBrand={()=>{}}/>)}</div>{!analogs.data.list?.length&&<p className="text-sm text-slate-500">Аналоги не найдены.</p>}</>}</>}
+      {tab==='analogs'&&<><RequestState request={analogs}/>{analogs.data&&<><h2 className="font-semibold">Аналоги по данным TecDoc</h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">{(analogs.data.list || []).map((p:TecdocRow,i:number)=><PartCard key={String(p.ART_ID)+'-'+i} part={p} onOpen={onOpen} onBrand={()=>{}} onAddPart={onAddPart} cartQty={cartQuantities[tecdocPartCartId(p)]||0}/>)}</div>{!analogs.data.list?.length&&<p className="text-sm text-slate-500">Аналоги не найдены.</p>}</>}</>}
     </>}
   </section>;
 }
 
-export function TecdocView({onNavigate,cars=[],garage=[],onSaveCar}:{onNavigate:(path:string)=>void;cars?:CarMake[];garage?:GarageCar[];onSaveCar?:(car:GarageCar)=>void}) {
+export function TecdocView({onNavigate,cars=[],garage=[],onSaveCar,onAddTecdocPart,cartQuantities={}}:{onNavigate:(path:string)=>void;cars?:CarMake[];garage?:GarageCar[];onSaveCar?:(car:GarageCar)=>void;onAddTecdocPart?:(part:TecdocRow)=>void;cartQuantities?:Record<string,number>}) {
   const [selection,setSelection]=useState(()=>readTecdocSelection(window.location.hash));
   const [query,setQuery]=useState(selection.q);
   const lastSearch=useRef(selection.q);
@@ -142,7 +148,7 @@ export function TecdocView({onNavigate,cars=[],garage=[],onSaveCar}:{onNavigate:
   const rows:TecdocRow[]=selection.q?rankSearchResults(results.data?.list || [],selection.q,selection.brand):(results.data?.list || []);
   const openPart=(id:string)=>change({part:id});
   if(import.meta.env.PROD&&import.meta.env.BASE_URL!=='/')return <div className="p-6 bg-white border rounded-xl space-y-4"><h1 className="text-2xl font-bold">Онлайн-каталог TecDoc</h1><p className="text-sm text-slate-600">Подбор деталей и фотографии доступны в основной версии сайта.</p><a className={BUTTON} href={'https://akb-auto.vercel.app/#'+tecdocPath(selection)}>Открыть каталог TecDoc<ArrowRight size={18}/></a></div>;
-  if(selection.part)return <TecdocDetail id={selection.part} type={selection.type} onNavigate={onNavigate} onBack={()=>change({part:''})} onOpen={openPart}/>;
+  if(selection.part)return <TecdocDetail id={selection.part} type={selection.type} onNavigate={onNavigate} onBack={()=>change({part:''})} onOpen={openPart} onAddPart={onAddTecdocPart} cartQuantities={cartQuantities}/>;
   return <div className="space-y-6">
     <header><p className="text-xs uppercase tracking-widest font-semibold text-[#D51D3B] mb-2">Каталог TecDoc</p><h1 className="font-display text-3xl sm:text-4xl font-bold">Найдите нужную деталь</h1><p className="text-sm text-slate-500 mt-2 max-w-2xl">Выберите машину из гаража или введите артикул — совместимые детали загрузятся автоматически. Цену и наличие подтвердит магазин.</p></header>
     <form className="flex gap-2 bg-white p-3 rounded-xl border border-slate-200" onSubmit={e=>{e.preventDefault();if(query.trim().length>=2)change({q:query.trim(),brand:'',page:1,str_id:'',part:''});}}><label htmlFor="tecdoc-search" className="sr-only">Артикул для поиска в TecDoc</label><input id="tecdoc-search" className={CONTROL+' min-w-0'} value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} placeholder="Артикул, например W7030"/><button type="submit" aria-label="Найти в TecDoc" className={BUTTON} disabled={query.trim().length<2}><Search size={18}/><span className="hidden sm:inline">Найти</span></button></form>
@@ -205,7 +211,7 @@ export function TecdocView({onNavigate,cars=[],garage=[],onSaveCar}:{onNavigate:
     {!selection.q&&parts.data&&<p className="text-sm text-amber-900 bg-amber-50 rounded-lg p-3">Учитывайте условия применения у каждой позиции: дата производства, код двигателя и сторона установки могут отличаться.</p>}
     {selection.q&&selection.brand&&<p className="text-sm text-slate-500">Сначала точные совпадения, затем связанные позиции и замены из каталога. Проверяйте артикул и применимость.</p>}
     <RequestState request={results}/>
-    {results.data&&<section aria-label="Результаты TecDoc" className="space-y-4"><h2 className="text-xl font-semibold">{selection.q?'Найденные позиции':trail.at(-1)?.NAME || 'Детали'} <span className="text-slate-400 text-base">({results.data.pagination?.total ?? results.data.total ?? rows.length})</span></h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">{rows.map((p,i)=><PartCard key={String(p.ART_ID)+'-'+p.SUP_BRAND+'-'+i} part={p} onOpen={openPart} onBrand={brand=>change({brand,page:1})}/>)}</div>{!rows.length&&<div className="p-6 bg-white rounded-xl border text-sm text-slate-500">Детали не найдены. Попробуйте другой артикул, бренд или категорию.</div>}
+    {results.data&&<section aria-label="Результаты TecDoc" className="space-y-4"><h2 className="text-xl font-semibold">{selection.q?'Найденные позиции':trail.at(-1)?.NAME || 'Детали'} <span className="text-slate-400 text-base">({results.data.pagination?.total ?? results.data.total ?? rows.length})</span></h2><div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">{rows.map((p,i)=><PartCard key={String(p.ART_ID)+'-'+p.SUP_BRAND+'-'+i} part={p} onOpen={openPart} onBrand={brand=>change({brand,page:1})} onAddPart={onAddTecdocPart} cartQty={cartQuantities[tecdocPartCartId(p)]||0}/>)}</div>{!rows.length&&<div className="p-6 bg-white rounded-xl border text-sm text-slate-500">Детали не найдены. Попробуйте другой артикул, бренд или категорию.</div>}
       {results.data.pagination&&<nav className="flex items-center justify-between gap-2 pt-4" aria-label="Страницы TecDoc"><button type="button" className={BUTTON} disabled={selection.page<=1} onClick={()=>change({page:selection.page-1})}><ArrowLeft size={16}/>Назад</button><span className="text-sm">{selection.page} / {results.data.pagination.lastPage}</span><button type="button" className={BUTTON} disabled={selection.page>=results.data.pagination.lastPage} onClick={()=>change({page:selection.page+1})}>Далее<ArrowRight size={16}/></button></nav>}
     </section>}
   </div>;

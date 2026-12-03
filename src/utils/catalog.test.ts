@@ -188,6 +188,26 @@ test('normalizeCartItems deduplicates, clamps quantities, and drops invalid ids'
     { id: 'p1', quantity: 5 },
     { id: 'p2', quantity: 99 },
   ]);
+
+  const withCustom = normalizeCartItems(
+    [
+      {
+        id: 'tecdoc:100',
+        quantity: 2,
+        custom: {
+          id: 'tecdoc:100',
+          article: 'W7030',
+          brand: 'MANN-FILTER',
+          name: 'Масляный фильтр',
+          tecdocId: '100',
+        },
+      },
+      { id: 'tecdoc:bad', quantity: 1 },
+    ],
+    valid,
+  );
+  assert.equal(withCustom.length, 1);
+  assert.equal(withCustom[0].custom?.article, 'W7030');
 });
 
 test('vehicle year helpers and garage cap work deterministically', () => {

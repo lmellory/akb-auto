@@ -40,6 +40,12 @@ export function formatGeneration(row: TecdocRow) {
 export function partPhotos(row: TecdocRow): string[] {
   return Array.isArray(row.IMAGES) ? row.IMAGES.filter((s:unknown):s is string=>typeof s==='string' && s.startsWith('https://cdn.tecdoc.site/')) : [];
 }
+export function tecdocPartCartId(row: TecdocRow): string {
+  if (row.ART_ID) return `tecdoc:${String(row.ART_ID)}`;
+  const brand = String(row.SUP_BRAND || row.ART_SUP_BRAND || 'TECDOC').trim();
+  const article = String(row.ART_ARTICLE_NR || row.ART_PRODUCT_NAME || 'part').trim();
+  return `tecdoc:${brand}:${article}`;
+}
 export function rankSearchResults(rows: TecdocRow[], article: string, brand: string) {
   const key = (value: unknown) => String(value || '').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
   const score = (row: TecdocRow) => key(row.ART_ARTICLE_NR) === key(article) ? (brand && key(row.SUP_BRAND) !== key(brand) ? 1 : 0) : (brand && key(row.SUP_BRAND) === key(brand) ? 2 : 3);
