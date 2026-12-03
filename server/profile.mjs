@@ -65,6 +65,39 @@ function sanitizeCart(raw) {
   return out;
 }
 
+function sanitizeOrders(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !Array.isArray(entry.items)) continue;
+    const items = entry.items
+      .filter((it) => it && typeof it === 'object' && typeof it.id === 'string' && typeof it.name === 'string')
+      .slice(0, 50)
+      .map((it) => ({
+        id: String(it.id).slice(0, 160),
+        brand: String(it.brand || '').slice(0, 80),
+        article: String(it.article || '').slice(0, 80),
+        name: String(it.name).slice(0, 200),
+        quantity: Math.min(99, Math.max(1, Math.floor(Number(it.quantity) || 1))),
+        imageSrc: typeof it.imageSrc === 'string' && it.imageSrc.startsWith('https://') ? it.imageSrc.slice(0, 400) : null,
+        ...(typeof it.tecdocId === 'string' && /^\d{1,12}$/.test(it.tecdocId) ? { tecdocId: it.tecdocId } : {}),
+      }));
+    if (!items.length) continue;
+    out.push({
+      id: entry.id.slice(0, 80),
+      createdAt: typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt) ? entry.createdAt : Date.now(),
+      ...(typeof entry.carLabel === 'string' && entry.carLabel.trim() ? { carLabel: entry.carLabel.slice(0, 180) } : {}),
+      deliveryMethod: entry.deliveryMethod === 'delivery' ? 'delivery' : 'pickup',
+      ...(typeof entry.customerName === 'string' && entry.customerName.trim() ? { customerName: entry.customerName.slice(0, 100) } : {}),
+      ...(typeof entry.customerPhone === 'string' && entry.customerPhone.trim() ? { customerPhone: entry.customerPhone.slice(0, 40) } : {}),
+      ...(typeof entry.comment === 'string' && entry.comment.trim() ? { comment: entry.comment.slice(0, 400) } : {}),
+      items,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
 export function createProfileService({
   kvUrl = '',
   kvToken = '',
@@ -89,7 +122,7 @@ export function createProfileService({
     }
 
     if (!enabled) {
-      return json({ enabled: false, authenticated: false, garage: [], cart: [] }, 200);
+      return json({ enabled: false, authenticated: false, garage: [], cart: [], orders: [] }, 200);
     }
 
     const session = readVerifiedSession(request, { clientSecret, sessionSecret });
@@ -105,11 +138,11 @@ export function createProfileService({
           headers: { Authorization: `Bearer ${kvToken}` },
         });
         if (!res.ok) {
-          return json({ enabled: true, authenticated: true, garage: [], cart: [] }, 200);
+          return json({ enabled: true, authenticated: true, garage: [], cart: [], orders: [] }, 200);
         }
         const payload = await res.json().catch(() => null);
         if (!payload || typeof payload.result !== 'string') {
-          return json({ enabled: true, authenticated: true, garage: [], cart: [] }, 200);
+          return json({ enabled: true, authenticated: true, garage: [], cart: [], orders: [] }, 200);
         }
         const parsed = JSON.parse(payload.result);
         return json({
@@ -117,6 +150,7 @@ export function createProfileService({
           authenticated: true,
           garage: sanitizeGarage(parsed?.garage),
           cart: sanitizeCart(parsed?.cart),
+          orders: sanitizeOrders(parsed?.orders),
           updatedAt: typeof parsed?.updatedAt === 'number' ? parsed.updatedAt : null,
         });
       } catch {
@@ -133,6 +167,7 @@ export function createProfileService({
       const record = {
         garage: sanitizeGarage(parsed?.garage),
         cart: sanitizeCart(parsed?.cart),
+        orders: sanitizeOrders(parsed?.orders),
         updatedAt: Date.now(),
       };
       const saveRes = await fetchImpl(`${cleanUrl}/set/${encodeURIComponent(key)}`, {

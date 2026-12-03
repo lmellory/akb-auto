@@ -6,12 +6,13 @@ import {
   LogOut,
   MapPin,
   Phone,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
   User,
   Zap,
 } from 'lucide-react';
-import type { CarMake, GarageCar } from '../types/akb';
+import type { CarMake, GarageCar, OrderHistoryEntry } from '../types/akb';
 import { STORE_INFO } from '../constants/assets';
 import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
 
@@ -30,7 +31,9 @@ interface AccountViewProps {
   authError: string | null;
   garage: GarageCar[];
   cars: CarMake[];
+  orders?: OrderHistoryEntry[];
   cartCount: number;
+  onRepeatOrder?: (order: OrderHistoryEntry) => void;
   onLogout: () => Promise<void>;
   onNavigate: (path: string) => void;
 }
@@ -76,7 +79,9 @@ export function AccountView({
   authError,
   garage,
   cars,
+  orders = [],
   cartCount,
+  onRepeatOrder,
   onLogout,
   onNavigate,
 }: AccountViewProps) {
@@ -343,6 +348,100 @@ export function AccountView({
               </a>
             </div>
           </div>
+
+          {/* Order History */}
+          <section className="bg-white rounded-2xl border border-slate-200/85 p-6 sm:p-8 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200/80">
+              <div>
+                <h3 className="font-display text-2xl font-bold text-[#111318]">
+                  История заявок
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Сохранённые черновики и заказы — можно повторить в список в один клик.
+                </p>
+              </div>
+              <span className="text-xs font-mono-num font-semibold text-slate-500 bg-[#F6F7F9] border border-slate-200/80 px-2.5 py-1 rounded-md">
+                {orders.length}
+              </span>
+            </div>
+
+            {orders.length === 0 ? (
+              <div className="rounded-xl bg-[#F6F7F9] border border-slate-200/80 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-sm text-slate-600">
+                  Пока нет сохранённых заявок. Подготовьте список деталей в корзине — он автоматически сохранится здесь.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/catalog')}
+                  className="inline-flex items-center justify-center h-9 px-4 rounded-lg bg-white border border-slate-300 hover:border-[#D51D3B] text-xs font-semibold text-[#111318] shrink-0 cursor-pointer"
+                >
+                  В каталог
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {orders.map((order) => (
+                  <div
+                    key={order.id}
+                    className="rounded-xl border border-slate-200/85 bg-[#F6F7F9]/60 p-4 sm:p-5 space-y-3"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono-num font-bold text-[#111318] bg-white border border-slate-200 px-2 py-0.5 rounded">
+                          {order.id}
+                        </span>
+                        <span className="text-slate-500">
+                          {new Date(order.createdAt).toLocaleString('ru-RU', {
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-medium">
+                          {order.deliveryMethod === 'delivery' ? 'Доставка ПМР' : 'Самовывоз'}
+                        </span>
+                        {order.carLabel && (
+                          <span className="text-slate-600 font-medium">· {order.carLabel}</span>
+                        )}
+                      </div>
+
+                      {onRepeatOrder && (
+                        <button
+                          type="button"
+                          onClick={() => onRepeatOrder(order)}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-slate-300 hover:border-[#D51D3B] hover:text-[#D51D3B] text-xs font-semibold text-[#111318] transition-colors cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Повторить в список</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <ul className="divide-y divide-slate-200/70 bg-white rounded-lg border border-slate-200/80 px-3">
+                      {order.items.map((item) => (
+                        <li
+                          key={`${order.id}-${item.id}`}
+                          className="py-2 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-semibold text-[#111318]">{item.name}</span>
+                            <span className="text-slate-400 font-mono-num ml-2">
+                              {item.brand} · {item.article}
+                            </span>
+                          </div>
+                          <span className="font-mono-num font-semibold text-[#111318] shrink-0">
+                            ×{item.quantity}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </>
       ) : (
         /* Bright Light Logged-out Split Layout */

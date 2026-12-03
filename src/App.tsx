@@ -11,6 +11,7 @@ import type {
   CatalogFilters,
   EnrichedProduct,
   GarageCar,
+  OrderHistoryEntry,
 } from './types/akb';
 import { enrichProduct } from './utils/productParser';
 import {
@@ -40,6 +41,7 @@ import { CompareBarAndModal } from './components/CompareBarAndModal';
 
 const CART_STORAGE_KEY = 'akb_redesign_cart_v1';
 const GARAGE_STORAGE_KEY = 'akb_redesign_garage_v1';
+const ORDERS_STORAGE_KEY = 'akb_redesign_orders_v1';
 
 interface ParsedRoute {
   view: ActiveRoute;
@@ -89,6 +91,7 @@ export default function App() {
   const [filters, setFilters] = useState<CatalogFilters>(() => readFilters(window.location.hash));
   const [cart, setCart] = useState<CartItem[]>([]);
   const [garage, setGarage] = useState<GarageCar[]>([]);
+  const [orders, setOrders] = useState<OrderHistoryEntry[]>([]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [toast, setToast] = useState<{
     message: string;
@@ -165,6 +168,14 @@ export default function App() {
       } catch {
         setGarage([]);
       }
+      try {
+        const rawOrders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
+        if (Array.isArray(rawOrders)) {
+          setOrders(rawOrders.slice(0, 20));
+        }
+      } catch {
+        setOrders([]);
+      }
     } catch (err) {
       setLoadError(
         err instanceof Error ? err.message : 'Не удалось загрузить каталог товаров.',
@@ -207,6 +218,15 @@ export default function App() {
   }, [garage, dataset]);
 
   useEffect(() => {
+    if (!dataset) return;
+    try {
+      localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(orders));
+    } catch {
+      // ignore
+    }
+  }, [orders, dataset]);
+
+  useEffect(() => {
     if (!toast) return;
     const timer = setTimeout(() => setToast(null), 3600);
     return () => clearTimeout(timer);
@@ -241,6 +261,14 @@ export default function App() {
             return normalizeCartItems(merged, validIds);
           });
         }
+        if (Array.isArray(data.orders) && data.orders.length > 0) {
+          setOrders((prev) => {
+            const seen = new Set(prev.map((o) => o.id));
+            return [...prev, ...data.orders.filter((o: OrderHistoryEntry) => !seen.has(o.id))]
+              .sort((a, b) => b.createdAt - a.createdAt)
+              .slice(0, 20);
+          });
+        }
       })
       .catch(() => {
         if (active) setCloudSyncEnabled(false);
@@ -251,7 +279,7 @@ export default function App() {
     };
   }, [dataset, authUser]);
 
-  // Persist garage & cart changes to cloud profile
+  // Persist garage, cart & order history changes to cloud profile
   useEffect(() => {
     if (!dataset || !authUser?.sub || !cloudSyncEnabled) return;
     if (cloudSyncedUserRef.current !== authUser.sub) return;
@@ -260,11 +288,11 @@ export default function App() {
         method: 'PUT',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ garage, cart }),
+        body: JSON.stringify({ garage, cart, orders }),
       }).catch(() => {});
     }, 600);
     return () => clearTimeout(timer);
-  }, [garage, cart, dataset, authUser, cloudSyncEnabled]);
+  }, [garage, cart, orders, dataset, authUser, cloudSyncEnabled]);
 
   const enrichedProducts = useMemo<EnrichedProduct[]>(() => {
     if (!dataset) return [];
@@ -465,6 +493,42 @@ export default function App() {
     setGarage((prev) => prev.filter((c) => c.id !== id));
   }, []);
 
+  const handleSelectActiveCar = useCallback((car: GarageCar) => {
+    setGarage((prev) => addCarToGarage(prev, car));
+    setToast({ message: `Активное авто: ${car.brand} ${car.modelName}` });
+  }, []);
+
+  const handleSaveOrder = useCallback((order: OrderHistoryEntry) => {
+    setOrders((prev) => [order, ...prev.filter((o) => o.id !== order.id)].slice(0, 20));
+    setToast({ message: `Заявка ${order.id} сохранена в историю` });
+  }, []);
+
+  const handleRepeatOrder = useCallback(
+    (order: OrderHistoryEntry) => {
+      const validIds = new Set(productMap.keys());
+      const restoredItems: CartItem[] = order.items.map((it) =>
+        it.id.startsWith('tecdoc:')
+          ? {
+              id: it.id,
+              quantity: it.quantity,
+              custom: {
+                id: it.id,
+                brand: it.brand,
+                article: it.article,
+                name: it.name,
+                imageSrc: it.imageSrc ?? null,
+                tecdocId: it.tecdocId,
+              },
+            }
+          : { id: it.id, quantity: it.quantity },
+      );
+      setCart((prev) => normalizeCartItems([...prev, ...restoredItems], validIds));
+      setCartDrawerOpen(true);
+      setToast({ message: `Позиции из заявки ${order.id} добавлены в список` });
+    },
+    [productMap],
+  );
+
   const handleToggleCompare = useCallback((product: EnrichedProduct) => {
     setCompareIds((prev) => {
       if (prev.includes(product.id)) {
@@ -534,10 +598,13 @@ export default function App() {
         searchQuery={filters.q || ''}
         cartCount={cartTotalCount}
         garageCount={garage.length}
+        garage={garage}
+        cars={dataset?.cars ?? []}
         authUser={authUser}
         onNavigate={navigate}
         onSearchSubmit={handleSearchSubmit}
         onOpenCartDrawer={() => setCartDrawerOpen(true)}
+        onSelectActiveCar={handleSelectActiveCar}
       />
 
       <main id="main-content" tabIndex={-1} className="flex-1">
@@ -625,6 +692,7 @@ export default function App() {
             onUpdateQty={handleUpdateCartQty}
             onRemove={handleRemoveCartItem}
             onClearCart={() => setCart([])}
+            onSaveOrder={handleSaveOrder}
             onNavigate={navigate}
           />
         ) : route.view === 'delivery' ? (
@@ -647,7 +715,9 @@ export default function App() {
             authError={authError}
             garage={garage}
             cars={dataset.cars}
+            orders={orders}
             cartCount={cartTotalCount}
+            onRepeatOrder={handleRepeatOrder}
             onLogout={handleLogout}
             onNavigate={navigate}
           />
@@ -665,6 +735,7 @@ export default function App() {
         onUpdateQty={handleUpdateCartQty}
         onRemove={handleRemoveCartItem}
         onClearCart={() => setCart([])}
+        onSaveOrder={handleSaveOrder}
         onNavigate={navigate}
         onCloseDrawer={() => setCartDrawerOpen(false)}
       />

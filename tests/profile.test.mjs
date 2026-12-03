@@ -78,6 +78,15 @@ test('PUT and GET sync sanitized garage and cart for verified session', async ()
             custom: { id: 'tecdoc:999', article: 'W7030', brand: 'MANN', name: 'Фильтр', tecdocId: '999' },
           },
         ],
+        orders: [
+          {
+            id: 'ord-1',
+            createdAt: 1796336000000,
+            carLabel: 'AUDI 80 (1993)',
+            deliveryMethod: 'pickup',
+            items: [{ id: 'p1', brand: 'BOSCH', article: '0092S5', name: 'Bosch S5', quantity: 1 }],
+          },
+        ],
       }),
     }),
   );
@@ -96,4 +105,6 @@ test('PUT and GET sync sanitized garage and cart for verified session', async ()
   assert.equal(data.garage[0].variantId, '1394');
   assert.equal(data.cart.length, 2);
   assert.equal(data.cart[1].custom.article, 'W7030');
+  assert.equal(data.orders.length, 1);
+  assert.equal(data.orders[0].carLabel, 'AUDI 80 (1993)');
 });

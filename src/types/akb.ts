@@ -85,6 +85,27 @@ export interface CartItem {
   custom?: CartCustomProduct;
 }
 
+export interface OrderHistoryItemSummary {
+  id: string;
+  brand: string;
+  article: string;
+  name: string;
+  quantity: number;
+  imageSrc?: string | null;
+  tecdocId?: string;
+}
+
+export interface OrderHistoryEntry {
+  id: string;
+  createdAt: number;
+  carLabel?: string;
+  deliveryMethod: 'pickup' | 'delivery';
+  customerName?: string;
+  customerPhone?: string;
+  comment?: string;
+  items: OrderHistoryItemSummary[];
+}
+
 export interface PageArticle {
   title: string;
   paragraphs: string[];

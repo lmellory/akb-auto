@@ -10,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import type { EnrichedProduct, GarageCar } from '../types/akb';
+import type { EnrichedProduct, GarageCar, OrderHistoryEntry } from '../types/akb';
 import { STORE_INFO } from '../constants/assets';
 import { formatOrderListForMessenger } from '../utils/catalogFilter';
 
@@ -26,6 +26,7 @@ interface CartContentProps {
   onUpdateQty: (id: string, delta: number) => void;
   onRemove: (id: string) => void;
   onClearCart: () => void;
+  onSaveOrder?: (order: OrderHistoryEntry) => void;
   onNavigate: (hashPath: string) => void;
   onCloseDrawer?: () => void;
 }
@@ -37,6 +38,7 @@ function CartOrderFlow({
   onUpdateQty,
   onRemove,
   onClearCart,
+  onSaveOrder,
   onNavigate,
   onCloseDrawer,
 }: CartContentProps) {
@@ -66,6 +68,28 @@ function CartOrderFlow({
     e.preventDefault();setFormError('');
     const text=[formatOrderListForMessenger(lines,activeCar),'',customerName.trim()?`Имя: ${customerName.trim()}`:'',customerPhone.trim()?`Телефон: ${customerPhone.trim()}`:'',`Получение: ${deliveryMethod==='pickup'?'Самовывоз':'Доставка'}`,comment.trim()?`Комментарий: ${comment.trim()}`:''].filter(Boolean).join('\n');
     setDraft(text);
+    onSaveOrder?.({
+      id: `AKB-${Date.now().toString(36).toUpperCase()}`,
+      createdAt: Date.now(),
+      carLabel: activeCar
+        ? [activeCar.brand, activeCar.modelName, activeCar.year ? `${activeCar.year} г.` : '', activeCar.variantName]
+            .filter(Boolean)
+            .join(' · ')
+        : undefined,
+      deliveryMethod,
+      customerName: customerName.trim() || undefined,
+      customerPhone: customerPhone.trim() || undefined,
+      comment: comment.trim() || undefined,
+      items: lines.map(({ product, quantity }) => ({
+        id: product.id,
+        brand: product.brand,
+        article: product.article,
+        name: product.displayTitle,
+        quantity,
+        imageSrc: product.imageSrc ?? null,
+        tecdocId: product.id.startsWith('tecdoc:') ? product.id.slice(7).match(/^\d+$/)?.[0] : undefined,
+      })),
+    });
   };
   const downloadDraft=()=>{
     const text=draft||formatOrderListForMessenger(lines,activeCar);
