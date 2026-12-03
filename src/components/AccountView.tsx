@@ -11,8 +11,9 @@ import {
   User,
   Zap,
 } from 'lucide-react';
-import type { GarageCar } from '../types/akb';
+import type { CarMake, GarageCar } from '../types/akb';
 import { STORE_INFO } from '../constants/assets';
+import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
 
 export interface AuthUser {
   sub: string;
@@ -26,8 +27,8 @@ interface AccountViewProps {
   loading: boolean;
   configured: boolean;
   authError: string | null;
-  garageCount: number;
-  activeCar: GarageCar | null;
+  garage: GarageCar[];
+  cars: CarMake[];
   cartCount: number;
   onLogout: () => Promise<void>;
   onNavigate: (path: string) => void;
@@ -71,19 +72,24 @@ export function AccountView({
   loading,
   configured,
   authError,
-  garageCount,
-  activeCar,
+  garage,
+  cars,
   cartCount,
   onLogout,
   onNavigate,
 }: AccountViewProps) {
+  const activeCar = garage[0] ?? null;
   const errorText = authError
     ? ERROR_MESSAGES[authError] ?? 'Не удалось выполнить вход через Google. Попробуйте снова.'
     : null;
 
+  const openCarParts = (car: GarageCar) => {
+    onNavigate(tecdocPath(garageCarToTecdocSelection(car, cars)));
+  };
+
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-8">
-      {/* Page Header — consistent with Delivery, Contacts, and Garage */}
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-10 space-y-8">
+      {/* Light Page Header */}
       <div className="border-b border-slate-200/80 pb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="text-xs font-medium tracking-wide text-slate-500 flex items-center gap-2 mb-1.5">
@@ -95,8 +101,8 @@ export function AccountView({
           </h1>
           <p className="text-sm text-slate-500 mt-1 max-w-2xl">
             {user
-              ? 'Ваш аккаунт Google подключён. Быстрый доступ к гаражу, списку заказа и подбору запчастей.'
-              : 'Войдите через Google в один клик без пароля или продолжайте пользоваться каталогом свободно.'}
+              ? 'Ваш аккаунт Google подключён. Выберите машину из гаража для подбора запчастей или перейдите к заявке.'
+              : 'Войдите через Google в один клик без пароля или подбирайте запчасти без регистрации.'}
           </p>
         </div>
 
@@ -107,7 +113,7 @@ export function AccountView({
             className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white hover:border-[#D51D3B] hover:text-[#D51D3B] text-sm font-medium text-[#111318] transition-colors cursor-pointer self-start sm:self-end shrink-0"
           >
             <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span>Выйти из аккаунта</span>
+            <span>Выйти</span>
           </button>
         )}
       </div>
@@ -128,9 +134,9 @@ export function AccountView({
         </div>
       ) : user ? (
         <>
-          {/* Logged-in Profile Hero */}
+          {/* Bright Light Logged-in Profile Card */}
           <div className="bg-white rounded-2xl border border-slate-200/85 overflow-hidden grid grid-cols-1 lg:grid-cols-12 items-stretch">
-            <div className="lg:col-span-8 p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-6">
               <div className="flex flex-col sm:flex-row sm:items-center gap-5">
                 {user.picture ? (
                   <img
@@ -140,7 +146,7 @@ export function AccountView({
                     className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl border border-slate-200 object-cover shrink-0 bg-[#F4F5F7]"
                   />
                 ) : (
-                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#111318] text-white flex items-center justify-center shrink-0">
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[#F4F5F7] border border-slate-200 text-[#111318] flex items-center justify-center shrink-0">
                     <User className="w-8 h-8" aria-hidden="true" />
                   </div>
                 )}
@@ -164,69 +170,102 @@ export function AccountView({
               <div className="pt-5 border-t border-slate-200/80 flex flex-wrap items-center gap-3">
                 <button
                   type="button"
-                  onClick={() => onNavigate('/catalog/batteries')}
+                  onClick={() =>
+                    activeCar ? openCarParts(activeCar) : onNavigate('/tecdoc?mode=garage')
+                  }
                   className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-white text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  <span>Выбрать аккумулятор</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <Car className="w-4 h-4" aria-hidden="true" />
+                  <span>
+                    {activeCar
+                      ? `Детали для ${activeCar.brand} ${activeCar.modelName}`
+                      : 'Добавить авто в гараж'}
+                  </span>
                 </button>
                 <button
                   type="button"
-                  onClick={() => onNavigate('/tecdoc')}
+                  onClick={() => onNavigate('/catalog/batteries')}
                   className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-[#F4F5F7] hover:bg-slate-200/80 text-[#111318] text-sm font-semibold transition-colors cursor-pointer"
                 >
-                  <Car className="w-4 h-4 text-[#D51D3B]" aria-hidden="true" />
-                  <span>Открыть гараж</span>
+                  <span>Каталог магазина</span>
+                  <ArrowRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
                 </button>
               </div>
             </div>
 
-            {/* Dark graphite summary side panel */}
-            <div className="lg:col-span-4 bg-[#111318] text-white p-6 sm:p-8 flex flex-col justify-between gap-6">
-              <div className="space-y-4">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Сводка профиля
-                </p>
-
-                <div className="space-y-3">
-                  <div className="rounded-xl bg-white/6 border border-white/10 p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-slate-400">Авто в гараже</p>
-                      <p className="text-sm font-semibold text-white mt-0.5 truncate max-w-[180px]">
-                        {activeCar ? `${activeCar.brand} ${activeCar.modelName}` : 'Не выбрано'}
-                      </p>
-                    </div>
-                    <span className="text-sm font-mono-num font-bold text-white bg-white/10 px-2.5 py-1 rounded-md">
-                      {garageCount}/4
-                    </span>
-                  </div>
-
-                  <div className="rounded-xl bg-white/6 border border-white/10 p-3.5 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="text-xs text-slate-400">Список заказа</p>
-                      <p className="text-sm font-semibold text-white mt-0.5">
-                        {cartCount > 0 ? 'Готов к отправке' : 'Позиций пока нет'}
-                      </p>
-                    </div>
-                    <span className="text-sm font-mono-num font-bold text-white bg-[#D51D3B] px-2.5 py-1 rounded-md">
-                      {cartCount}
-                    </span>
-                  </div>
+            {/* Clean Light Garage & Order Panel */}
+            <div className="lg:col-span-5 bg-[#F6F7F9] border-t lg:border-t-0 lg:border-l border-slate-200/80 p-6 sm:p-8 flex flex-col justify-between gap-5">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Мой гараж ({garage.length}/4)
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/tecdoc?mode=garage')}
+                    className="text-xs font-semibold text-[#D51D3B] hover:underline cursor-pointer"
+                  >
+                    Настроить
+                  </button>
                 </div>
+
+                {garage.length > 0 ? (
+                  <div className="space-y-2">
+                    {garage.map((car) => (
+                      <button
+                        key={car.id}
+                        type="button"
+                        onClick={() => openCarParts(car)}
+                        className="w-full text-left rounded-xl bg-white hover:border-[#D51D3B]/50 border border-slate-200/85 p-3.5 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-[#111318] truncate group-hover:text-[#D51D3B] transition-colors">
+                            {car.brand} {car.modelName}
+                          </p>
+                          <p className="text-xs text-slate-500 truncate mt-0.5">
+                            {[car.year ? `${car.year} г.` : '', car.variantName]
+                              .filter(Boolean)
+                              .join(' · ') || 'Подобрать детали'}
+                          </p>
+                        </div>
+                        <span className="text-xs font-semibold text-[#D51D3B] inline-flex items-center gap-1 shrink-0">
+                          <span>Детали</span>
+                          <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/tecdoc?mode=garage')}
+                    className="w-full text-left rounded-xl bg-white hover:border-[#D51D3B]/50 border border-dashed border-slate-300 p-4 text-sm text-slate-600 transition-colors cursor-pointer"
+                  >
+                    Гараж пока пуст — нажмите, чтобы добавить свой автомобиль.
+                  </button>
+                )}
               </div>
 
-              <div className="pt-4 border-t border-white/10 text-xs text-slate-400 space-y-1">
-                <p className="font-medium text-white">{STORE_INFO.fullAddress}</p>
-                <p>{STORE_INFO.scheduleShort}</p>
+              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+                <span>Список заказа: <strong className="font-mono-num text-[#111318]">{cartCount} поз.</strong></span>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/cart')}
+                  className="font-semibold text-[#111318] hover:text-[#D51D3B] transition-colors cursor-pointer"
+                >
+                  Открыть список →
+                </button>
               </div>
             </div>
           </div>
 
-          {/* 3 Action Cards Grid — matches DeliveryView */}
+          {/* 3 Light Action Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <button
               type="button"
-              onClick={() => onNavigate('/tecdoc')}
+              onClick={() =>
+                activeCar ? openCarParts(activeCar) : onNavigate('/tecdoc')
+              }
               className="group text-left bg-white rounded-xl border border-slate-200/85 hover:border-slate-300 hover:shadow-md transition-all p-6 space-y-3 cursor-pointer"
             >
               <div className="w-10 h-10 rounded-lg bg-[#F4F5F7] text-[#D51D3B] flex items-center justify-center">
@@ -234,16 +273,16 @@ export function AccountView({
               </div>
               <div>
                 <h3 className="text-base font-semibold text-[#111318] group-hover:text-[#D51D3B] transition-colors">
-                  Моё авто и TecDoc
+                  Подбор деталей TecDoc
                 </h3>
                 <p className="text-sm text-slate-600 mt-1 leading-relaxed">
                   {activeCar
-                    ? `Основное авто: ${activeCar.brand} ${activeCar.modelName}${activeCar.year ? ` (${activeCar.year} г.)` : ''}.`
-                    : 'Сохраните автомобиль, чтобы подбирать совместимые детали и передавать марку в заявку.'}
+                    ? `Быстрый поиск запчастей именно под ${activeCar.brand} ${activeCar.modelName}.`
+                    : 'Выберите автомобиль и сразу смотрите подходящие узлы и артикулы.'}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111318]">
-                <span>Управлять гаражом</span>
+                <span>Найти детали</span>
                 <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#D51D3B] transition-colors" aria-hidden="true" />
               </span>
             </button>
@@ -262,12 +301,12 @@ export function AccountView({
                 </h3>
                 <p className="text-sm text-slate-600 mt-1 leading-relaxed">
                   {cartCount > 0
-                    ? 'Сформируйте текст заявки для мессенджера или скачайте список позиций.'
-                    : 'Добавляйте аккумуляторы, масла и запчасти из каталога для сверки цены и наличия.'}
+                    ? 'Скопируйте готовый список для мессенджера или скачайте файл.'
+                    : 'Добавляйте аккумуляторы, масла и запчасти для сверки у консультанта.'}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111318]">
-                <span>Перейти к списку</span>
+                <span>Открыть список</span>
                 <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-[#D51D3B] transition-colors" aria-hidden="true" />
               </span>
             </button>
@@ -279,10 +318,10 @@ export function AccountView({
                 </div>
                 <div>
                   <h3 className="text-base font-semibold text-[#111318]">
-                    Помощь консультанта
+                    Магазин в Тирасполе
                   </h3>
                   <p className="text-sm text-slate-600 mt-1 leading-relaxed">
-                    Подскажем наличие на складе в Тирасполе и проверим совместимость по VIN или артикулу.
+                    {STORE_INFO.fullAddress} · {STORE_INFO.scheduleShort}
                   </p>
                 </div>
               </div>
@@ -297,7 +336,7 @@ export function AccountView({
           </div>
         </>
       ) : (
-        /* Logged-out Sign-in Split Layout — matches HomeView & ContactsView */
+        /* Bright Light Logged-out Split Layout */
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/85 p-6 sm:p-8 flex flex-col justify-between gap-8">
             <div className="space-y-5">
@@ -320,21 +359,19 @@ export function AccountView({
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <a
                   href="/api/auth/google?action=login"
-                  className="inline-flex items-center justify-center gap-3 h-11 px-6 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-3 h-11 px-5 rounded-lg bg-white hover:bg-[#F6F7F9] border border-slate-300 hover:border-slate-400 text-[#111318] text-sm font-semibold transition-colors whitespace-nowrap shadow-2xs"
                 >
-                  <span className="w-6 h-6 rounded bg-white flex items-center justify-center shrink-0">
-                    <GoogleMark />
-                  </span>
+                  <GoogleMark />
                   <span>Войти через Google</span>
                 </a>
 
                 <button
                   type="button"
                   onClick={() => onNavigate('/catalog')}
-                  className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-[#F4F5F7] hover:bg-slate-200/80 border border-slate-200/90 text-sm font-semibold text-[#111318] transition-colors cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-[#D51D3B] hover:bg-[#B31630] text-sm font-semibold text-white transition-colors cursor-pointer whitespace-nowrap"
                 >
                   <span>Открыть каталог</span>
-                  <ArrowRight className="w-4 h-4 text-slate-500" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
                 </button>
               </div>
 
@@ -378,43 +415,62 @@ export function AccountView({
             </div>
           </div>
 
-          {/* Right AKB graphite info & current browser state card */}
-          <div className="lg:col-span-5 bg-[#111318] text-white rounded-2xl p-6 sm:p-8 flex flex-col justify-between gap-6">
-            <div className="space-y-5">
+          {/* Right Light Card — Garage & Store Info */}
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200/85 p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   Сейчас в браузере
                 </p>
-                <h3 className="font-display text-2xl font-bold mt-1">
+                <h3 className="font-display text-2xl font-bold text-[#111318] mt-1">
                   Ваш гараж и список
                 </h3>
               </div>
 
-              <div className="space-y-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/tecdoc')}
-                  className="w-full text-left rounded-xl bg-white/6 hover:bg-white/10 border border-white/10 p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs text-slate-400">Моё авто</p>
-                    <p className="text-sm font-semibold text-white truncate mt-0.5">
-                      {activeCar ? `${activeCar.brand} ${activeCar.modelName}` : 'Выбрать автомобиль'}
-                    </p>
-                  </div>
-                  <span className="text-xs font-mono-num font-semibold bg-white/12 px-2.5 py-1 rounded-md shrink-0">
-                    {garageCount}/4
-                  </span>
-                </button>
+              <div className="space-y-2.5">
+                {garage.length > 0 ? (
+                  garage.map((car) => (
+                    <button
+                      key={car.id}
+                      type="button"
+                      onClick={() => openCarParts(car)}
+                      className="w-full text-left rounded-xl bg-[#F6F7F9] hover:bg-white border border-slate-200/85 hover:border-[#D51D3B]/50 p-3.5 flex items-center justify-between gap-3 transition-colors cursor-pointer group"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs text-slate-500">Подобрать детали для</p>
+                        <p className="text-sm font-semibold text-[#111318] truncate mt-0.5 group-hover:text-[#D51D3B] transition-colors">
+                          {car.brand} {car.modelName} {car.year ? `(${car.year})` : ''}
+                        </p>
+                      </div>
+                      <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-[#D51D3B] shrink-0" aria-hidden="true" />
+                    </button>
+                  ))
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('/tecdoc?mode=garage')}
+                    className="w-full text-left rounded-xl bg-[#F6F7F9] hover:bg-white border border-slate-200/85 hover:border-slate-300 p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs text-slate-500">Моё авто</p>
+                      <p className="text-sm font-semibold text-[#111318] truncate mt-0.5">
+                        Выбрать автомобиль
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono-num font-semibold bg-white border border-slate-200 text-slate-600 px-2.5 py-1 rounded-md shrink-0">
+                      0/4
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"
                   onClick={() => onNavigate('/cart')}
-                  className="w-full text-left rounded-xl bg-white/6 hover:bg-white/10 border border-white/10 p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                  className="w-full text-left rounded-xl bg-[#F6F7F9] hover:bg-white border border-slate-200/85 hover:border-slate-300 p-4 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                 >
                   <div>
-                    <p className="text-xs text-slate-400">Список заказа</p>
-                    <p className="text-sm font-semibold text-white mt-0.5">
+                    <p className="text-xs text-slate-500">Список заказа</p>
+                    <p className="text-sm font-semibold text-[#111318] mt-0.5">
                       {cartCount > 0 ? `Позиций: ${cartCount}` : 'Список пока пуст'}
                     </p>
                   </div>
@@ -423,18 +479,18 @@ export function AccountView({
               </div>
             </div>
 
-            <div className="pt-5 border-t border-white/10 space-y-2 text-xs text-slate-300">
+            <div className="pt-5 border-t border-slate-200/80 space-y-2 text-xs text-slate-600">
               <div className="flex items-center gap-2">
                 <MapPin className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
                 <span>{STORE_INFO.fullAddress}</span>
               </div>
-              <div className="flex items-center gap-2 text-slate-400">
+              <div className="flex items-center gap-2 text-slate-500">
                 <Clock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{STORE_INFO.scheduleShort}</span>
               </div>
               <a
                 href={STORE_INFO.phoneHref}
-                className="inline-flex items-center gap-2 text-white font-semibold font-mono-num hover:text-[#FF4D6D] transition-colors pt-1"
+                className="inline-flex items-center gap-2 text-[#111318] font-semibold font-mono-num hover:text-[#D51D3B] transition-colors pt-1"
               >
                 <Phone className="w-3.5 h-3.5 text-[#D51D3B] shrink-0" aria-hidden="true" />
                 <span>{STORE_INFO.phoneDisplay}</span>

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, Car, Check, Search, Trash2 } from 'lucide-react';
 import type { CarMake, GarageCar, VehicleVariant } from '../types/akb';
 import { getModelYears, modelMatchesYear } from '../utils/catalogFilter';
+import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
 
 interface VehiclePickerViewProps {
   cars: CarMake[];
@@ -145,37 +146,43 @@ function OfflineVehiclePickerView({
             {garage.map((car, idx) => (
               <div
                 key={car.id}
-                className={`p-3.5 rounded-lg border flex items-start justify-between gap-3 ${
+                className={`p-3.5 rounded-lg border flex flex-col justify-between gap-3 ${
                   idx === 0
-                    ? 'bg-[#111318] text-white border-[#111318]'
+                    ? 'bg-[#D51D3B]/5 text-[#111318] border-[#D51D3B]/40'
                     : 'bg-[#F6F7F9] text-[#111318] border-slate-200'
                 }`}
               >
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-wide opacity-75">
-                    {car.brand}
-                  </p>
-                  <p className="text-sm font-semibold truncate mt-0.5">
-                    {car.modelName}
-                  </p>
-                  {car.variantName && <p className="text-xs mt-1">{car.variantName}</p>}
-                  {car.year && (
-                    <p className="text-xs font-mono-num opacity-70 mt-1">
-                      {car.year} г.
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      {car.brand}
                     </p>
-                  )}
+                    <p className="text-sm font-semibold truncate mt-0.5">
+                      {car.modelName}
+                    </p>
+                    {car.variantName && <p className="text-xs text-slate-600 mt-1">{car.variantName}</p>}
+                    {car.year && (
+                      <p className="text-xs font-mono-num text-slate-500 mt-1">
+                        {car.year} г.
+                      </p>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveCar(car.id)}
+                    aria-label={`Удалить ${car.brand} ${car.modelName} из гаража`}
+                    className="p-1.5 rounded-md transition-colors cursor-pointer text-slate-400 hover:text-[#D51D3B] hover:bg-white"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
                 </div>
                 <button
                   type="button"
-                  onClick={() => onRemoveCar(car.id)}
-                  aria-label={`Удалить ${car.brand} ${car.modelName} из гаража`}
-                  className={`p-1.5 rounded-md transition-colors cursor-pointer ${
-                    idx === 0
-                      ? 'text-slate-400 hover:text-white hover:bg-white/10'
-                      : 'text-slate-400 hover:text-[#D51D3B] hover:bg-white'
-                  }`}
+                  onClick={() => onNavigate(tecdocPath(garageCarToTecdocSelection(car, cars)))}
+                  className="inline-flex items-center justify-between gap-2 w-full h-9 px-3 rounded-md bg-white border border-slate-200/90 hover:border-[#D51D3B] text-xs font-semibold text-[#111318] hover:text-[#D51D3B] transition-colors cursor-pointer"
                 >
-                  <Trash2 className="w-4 h-4" />
+                  <span>Найти детали</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 </button>
               </div>
             ))}
@@ -336,6 +343,28 @@ function OfflineVehiclePickerView({
                 <span>Сохранить в «Мой гараж»</span>
               )}
             </button>
+            <button
+              type="button"
+              disabled={!activeVariant}
+              onClick={() => {
+                if (!selectedMake || !activeModel || !activeVariant) return;
+                const car: GarageCar = {
+                  id: `${selectedMake.name}|${activeModel.path}|${selectedYear}|${activeVariant.id}`,
+                  brand: selectedMake.name,
+                  modelName: activeModel.name,
+                  modelPath: activeModel.path,
+                  year: selectedYear,
+                  variantId: activeVariant.id,
+                  variantName: activeVariant.motor,
+                };
+                onSaveCar(car);
+                onNavigate(tecdocPath(garageCarToTecdocSelection(car, cars)));
+              }}
+              className="inline-flex items-center gap-2 h-11 px-5 rounded-lg bg-white border border-slate-300 hover:border-[#D51D3B] hover:text-[#D51D3B] disabled:opacity-50 disabled:cursor-not-allowed text-[#111318] text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <span>Сохранить и найти детали</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
           {/* Direct category shortcuts for the chosen car */}
@@ -376,5 +405,5 @@ function OfflineVehiclePickerView({
 export function VehiclePickerView(props:VehiclePickerViewProps) {
   const [mode,setMode]=useState(()=>new URLSearchParams(window.location.hash.split('?')[1]||'').get('mode')==='garage'?'garage':'online');
   useEffect(()=>{const sync=()=>setMode(new URLSearchParams(window.location.hash.split('?')[1]||'').get('mode')==='garage'?'garage':'online');window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[]);
-  return <div className="pb-10"><div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6"><nav aria-label="Разделы подбора" className="flex gap-2 border-b border-slate-200 pb-4 mb-6">{[['online','Подбор деталей TecDoc'],['garage','Мой гараж ('+props.garage.length+')']].map(([value,label])=><button type="button" key={value} aria-current={mode===value?'page':undefined} className={'min-h-11 px-4 py-2 rounded-lg text-sm font-semibold '+(mode===value?'bg-[#111318] text-white':'bg-white border border-slate-200')} onClick={()=>{setMode(value);props.onNavigate(value==='garage'?'/tecdoc?mode=garage':'/tecdoc');}}>{label}</button>)}</nav></div>{mode==='online'?<div className="max-w-[1280px] mx-auto px-4 sm:px-6"><TecdocView onNavigate={props.onNavigate}/></div>:<OfflineVehiclePickerView {...props}/>}</div>;
+  return <div className="pb-10"><div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6"><nav aria-label="Разделы подбора" className="flex gap-2 border-b border-slate-200 pb-4 mb-6">{[['online','Подбор деталей TecDoc'],['garage','Мой гараж ('+props.garage.length+')']].map(([value,label])=><button type="button" key={value} aria-current={mode===value?'page':undefined} className={'min-h-11 px-4 py-2 rounded-lg text-sm font-semibold '+(mode===value?'bg-[#111318] text-white':'bg-white border border-slate-200')} onClick={()=>{setMode(value);props.onNavigate(value==='garage'?'/tecdoc?mode=garage':'/tecdoc');}}>{label}</button>)}</nav></div>{mode==='online'?<div className="max-w-[1280px] mx-auto px-4 sm:px-6"><TecdocView onNavigate={props.onNavigate} cars={props.cars} garage={props.garage} onSaveCar={props.onSaveCar}/></div>:<OfflineVehiclePickerView {...props}/>}</div>;
 }

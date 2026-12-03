@@ -1,3 +1,5 @@
+import type { CarMake, GarageCar } from '../types/akb';
+
 export interface TecdocSelection {
   type: string; mfa_id: string; ms_id: string; gen_id: string; str_id: string;
   year: string; q: string; brand: string; part: string; page: number;
@@ -42,4 +44,68 @@ export function rankSearchResults(rows: TecdocRow[], article: string, brand: str
   const key = (value: unknown) => String(value || '').toUpperCase().replace(/[^\p{L}\p{N}]/gu,'');
   const score = (row: TecdocRow) => key(row.ART_ARTICLE_NR) === key(article) ? (brand && key(row.SUP_BRAND) !== key(brand) ? 1 : 0) : (brand && key(row.SUP_BRAND) === key(brand) ? 2 : 3);
   return [...rows].sort((a,b)=>score(a)-score(b));
+}
+
+export function garageCarToTecdocSelection(car: GarageCar, cars: CarMake[]): TecdocSelection {
+  const matchedMake = cars.find((c) => c.name.toUpperCase() === car.brand.toUpperCase());
+  const mfaMatch = matchedMake?.path.match(/\/(?:car|make)\/(\d+)/);
+  const msMatch = car.modelPath.match(/\/model\/(\d+)/);
+  const genId = car.variantId && /^[1-9]\d{0,9}$/.test(car.variantId) ? car.variantId : '';
+  const yearNum = Number(car.year);
+  const year = yearNum >= 1900 && yearNum <= new Date().getFullYear() + 1 ? String(Math.floor(yearNum)) : '';
+
+  return {
+    type: 'PC',
+    mfa_id: mfaMatch?.[1] || '',
+    ms_id: msMatch?.[1] || '',
+    gen_id: genId,
+    str_id: '',
+    year,
+    q: '',
+    brand: '',
+    part: '',
+    page: 1,
+  };
+}
+
+const POPULAR_CATEGORY_PATTERNS = [
+  /маслян\p{L}*\s+фильтр/iu,
+  /воздушн\p{L}*\s+фильтр/iu,
+  /фильтр\s+салона|салонн\p{L}*\s+фильтр/iu,
+  /топливн\p{L}*\s+фильтр/iu,
+  /тормозн\p{L}*\s+колодк/iu,
+  /тормозн\p{L}*\s+диск/iu,
+  /свеч\p{L}*\s+зажиган/iu,
+  /аккумулятор/iu,
+  /щетк\p{L}*\s+стеклоочист|стеклоочист/iu,
+  /амортизатор/iu,
+];
+
+export function findQuickServiceCategories(rows: TecdocRow[], limit = 6): TecdocRow[] {
+  const parentIds = new Set(rows.map((r) => String(r.PARENT_ID || '')).filter(Boolean));
+  const leaves = rows.filter((r) => r.STR_ID && !parentIds.has(String(r.STR_ID)));
+  if (!leaves.length) return [];
+
+  const picked: TecdocRow[] = [];
+  const seen = new Set<string>();
+
+  for (const pattern of POPULAR_CATEGORY_PATTERNS) {
+    const match = leaves.find((r) => typeof r.NAME === 'string' && pattern.test(r.NAME) && !seen.has(String(r.STR_ID)));
+    if (match) {
+      seen.add(String(match.STR_ID));
+      picked.push(match);
+      if (picked.length >= limit) return picked;
+    }
+  }
+
+  for (const leaf of leaves) {
+    const id = String(leaf.STR_ID);
+    if (!seen.has(id)) {
+      seen.add(id);
+      picked.push(leaf);
+      if (picked.length >= limit) break;
+    }
+  }
+
+  return picked;
 }

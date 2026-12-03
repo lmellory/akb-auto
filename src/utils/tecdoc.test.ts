@@ -16,8 +16,25 @@ test('generation labels disambiguate engines and photos never invent product ima
  assert.deepEqual(partPhotos({IMAGES:[]}),[]);assert.deepEqual(partPhotos({IMAGES:['https://cdn.tecdoc.site/parts/img/x.webp']}),['https://cdn.tecdoc.site/parts/img/x.webp']);
 });
 
-import { rankSearchResults } from './tecdoc';
+import {
+  findQuickServiceCategories,
+  garageCarToTecdocSelection,
+  rankSearchResults,
+} from './tecdoc';
 test('exact requested article and brand precede related replacements returned by provider',()=>{
  const rows=[{ART_ID:1,SUP_BRAND:'MANN-FILTER',ART_ARTICLE_NR:'W 7056'},{ART_ID:2,SUP_BRAND:'MANN-FILTER',ART_ARTICLE_NR:'W 7030'},{ART_ID:3,SUP_BRAND:'OTHER',ART_ARTICLE_NR:'W7030'}];
  assert.deepEqual(rankSearchResults(rows,'W7030','MANN-FILTER').map(r=>r.ART_ID),[2,3,1]);assert.equal(rows[0].ART_ID,1);
+});
+test('garageCarToTecdocSelection maps garage car ids and findQuickServiceCategories prioritizes service leaves',()=>{
+ const selection=garageCarToTecdocSelection(
+  {id:'1',brand:'AUDI',modelName:'80',modelPath:'/tecdoc/model/1/0/AUDI-80/',year:'1993',variantId:'1394',variantName:'1.6'},
+  [{name:'AUDI',path:'/tecdoc/car/5/0/AUDI',models:[]}],
+ );
+ assert.equal(selection.mfa_id,'5');assert.equal(selection.ms_id,'1');assert.equal(selection.gen_id,'1394');assert.equal(selection.year,'1993');
+ const leaves=findQuickServiceCategories([
+  {STR_ID:10,PARENT_ID:null,NAME:'Фильтры'},
+  {STR_ID:11,PARENT_ID:10,NAME:'Топливный фильтр'},
+  {STR_ID:12,PARENT_ID:10,NAME:'Масляный фильтр'},
+ ]);
+ assert.equal(leaves[0].STR_ID,12);
 });

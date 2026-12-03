@@ -2,6 +2,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, SlidersHorizontal, X, Car } from 
 import type {
   BatteryTech,
   CapacityBucket,
+  CarMake,
   CatalogFilters,
   Category,
   EnrichedProduct,
@@ -10,6 +11,7 @@ import type {
   Polarity,
 } from '../types/akb';
 import type { QueryResult } from '../utils/catalogFilter';
+import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
 import { ProductCard } from './ProductCard';
 
 interface CatalogViewProps {
@@ -21,6 +23,8 @@ interface CatalogViewProps {
   queryResult: QueryResult;
   cartQuantities: Record<string, number>;
   activeCar: GarageCar | null;
+  garage?: GarageCar[];
+  cars?: CarMake[];
   onUpdateFilters: (patch: Partial<CatalogFilters>) => void;
   onResetFilters: () => void;
   onSelectCategory: (categoryId: string) => void;
@@ -75,6 +79,8 @@ export function CatalogView({
   queryResult,
   cartQuantities,
   activeCar,
+  garage = [],
+  cars = [],
   onUpdateFilters,
   onResetFilters,
   onSelectCategory,
@@ -232,11 +238,46 @@ export function CatalogView({
 
           {/* Active vehicle card if selected in garage */}
           <div className="bg-white rounded-xl border border-slate-200/85 p-4">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">
-              <Car className="w-4 h-4 text-[#D51D3B]" aria-hidden="true" />
-              <span>Ваш автомобиль</span>
+            <div className="flex items-center justify-between gap-2 mb-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <Car className="w-4 h-4 text-[#D51D3B]" aria-hidden="true" />
+                <span>Мой гараж</span>
+              </div>
+              {garage.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/tecdoc?mode=garage')}
+                  className="text-xs font-medium text-slate-500 hover:text-[#D51D3B] cursor-pointer"
+                >
+                  Гараж ({garage.length})
+                </button>
+              )}
             </div>
-            {activeCar ? (
+            {garage.length > 0 ? (
+              <div className="space-y-2">
+                {garage.map((car) => (
+                  <div
+                    key={car.id}
+                    className="rounded-lg bg-[#F6F7F9] border border-slate-200/80 p-2.5 space-y-1.5"
+                  >
+                    <p className="text-xs font-semibold text-[#111318]">
+                      {car.brand} {car.modelName}
+                      {car.year ? ` (${car.year})` : ''}
+                    </p>
+                    {car.variantName && (
+                      <p className="text-[11px] text-slate-500 truncate">{car.variantName}</p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(tecdocPath(garageCarToTecdocSelection(car, cars)))}
+                      className="text-xs font-semibold text-[#D51D3B] hover:underline cursor-pointer"
+                    >
+                      Найти детали под это авто →
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : activeCar ? (
               <div className="space-y-2.5">
                 <p className="text-sm font-semibold text-[#111318]">
                   {activeCar.brand} {activeCar.modelName}
@@ -248,20 +289,20 @@ export function CatalogView({
                 )}
                 <button
                   type="button"
-                  onClick={() => onNavigate('/tecdoc')}
+                  onClick={() => onNavigate(tecdocPath(garageCarToTecdocSelection(activeCar, cars)))}
                   className="text-xs font-semibold text-[#D51D3B] hover:underline cursor-pointer"
                 >
-                  Сменить автомобиль
+                  Найти детали под авто →
                 </button>
               </div>
             ) : (
               <div className="space-y-2.5">
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Сохраните марку и год выпуска, чтобы приложить их к заявке консультанту.
+                  Сохраните авто в гараже, чтобы находить совместимые детали в один клик.
                 </p>
                 <button
                   type="button"
-                  onClick={() => onNavigate('/tecdoc')}
+                  onClick={() => onNavigate('/tecdoc?mode=garage')}
                   className="inline-flex items-center h-9 px-3.5 rounded-lg bg-[#F4F5F7] hover:bg-[#111318] hover:text-white text-xs font-semibold text-[#111318] transition-colors cursor-pointer"
                 >
                   Выбрать авто
@@ -520,6 +561,27 @@ export function CatalogView({
               </div>
             </div>
           </div>
+
+          {garage.length > 0 && (
+            <div className="lg:hidden bg-white rounded-xl border border-slate-200/85 p-3.5 space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                <Car className="w-3.5 h-3.5 text-[#D51D3B]" aria-hidden="true" />
+                <span>Найти детали под моё авто</span>
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {garage.map((car) => (
+                  <button
+                    key={car.id}
+                    type="button"
+                    onClick={() => onNavigate(tecdocPath(garageCarToTecdocSelection(car, cars)))}
+                    className="h-9 px-3 rounded-lg bg-[#F6F7F9] border border-slate-200 hover:border-[#D51D3B] text-xs font-semibold text-[#111318] transition-colors cursor-pointer"
+                  >
+                    {car.brand} {car.modelName} →
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           {filters.q && <div className="bg-white rounded-xl border border-slate-200 p-4 space-y-2"><p className="text-sm text-slate-600">Нужны характеристики, фотографии или аналоги детали?</p><button type="button" className="text-sm font-semibold text-[#D51D3B] underline min-h-10" onClick={()=>onNavigate('/tecdoc?q='+encodeURIComponent(filters.q || ''))}>Найти артикул в TecDoc</button></div>}
 

@@ -1,6 +1,7 @@
-import {useEffect, useRef, useState} from 'react';
-import {ArrowLeft, ArrowRight, ImageOff, Search, RotateCcw} from 'lucide-react';
-import {categoryTrail,childCategories,formatGeneration,partPhotos,rankSearchResults,readTecdocSelection,tecdocPath,type TecdocRow,type TecdocSelection} from '../utils/tecdoc';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {ArrowLeft, ArrowRight, Car, ImageOff, Search, RotateCcw} from 'lucide-react';
+import type {CarMake, GarageCar} from '../types/akb';
+import {categoryTrail,childCategories,findQuickServiceCategories,formatGeneration,garageCarToTecdocSelection,partPhotos,rankSearchResults,readTecdocSelection,tecdocPath,type TecdocRow,type TecdocSelection} from '../utils/tecdoc';
 import {STORE_INFO} from '../constants/assets';
 
 const CONTROL = 'min-w-0 w-full min-h-11 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-[#D51D3B] focus:outline-none focus:ring-2 focus:ring-[#D51D3B]/15 disabled:opacity-50';
@@ -82,13 +83,34 @@ function TecdocDetail({id,type,onBack,onNavigate,onOpen}:{id:string;type:string;
   </section>;
 }
 
-export function TecdocView({onNavigate}:{onNavigate:(path:string)=>void}) {
+export function TecdocView({onNavigate,cars=[],garage=[],onSaveCar}:{onNavigate:(path:string)=>void;cars?:CarMake[];garage?:GarageCar[];onSaveCar?:(car:GarageCar)=>void}) {
   const [selection,setSelection]=useState(()=>readTecdocSelection(window.location.hash));
   const [query,setQuery]=useState(selection.q);
   const lastSearch=useRef(selection.q);
   const [categoryFilter,setCategoryFilter]=useState('');
+  const [browseAllNodes,setBrowseAllNodes]=useState(false);
+  const autoAppliedGarageRef=useRef(false);
   useEffect(()=>{const sync=()=>{const next=readTecdocSelection(window.location.hash);setSelection(next);if(next.q!==lastSearch.current){lastSearch.current=next.q;setQuery(next.q);}};window.addEventListener('hashchange',sync);return()=>window.removeEventListener('hashchange',sync);},[]);
   const change=(patch:Partial<TecdocSelection>)=>{const next={...selection,...patch};setSelection(next);onNavigate(tecdocPath(next));};
+  const selectGarageCar=(car:GarageCar)=>{
+    const mapped=garageCarToTecdocSelection(car,cars);
+    setBrowseAllNodes(false);
+    setCategoryFilter('');
+    setSelection(mapped);
+    onNavigate(tecdocPath(mapped));
+  };
+  useEffect(()=>{
+    if(autoAppliedGarageRef.current)return;
+    if(!garage.length||!cars.length)return;
+    if(selection.mfa_id||selection.ms_id||selection.gen_id||selection.q||selection.part)return;
+    const mapped=garageCarToTecdocSelection(garage[0],cars);
+    if(mapped.gen_id||mapped.mfa_id){
+      autoAppliedGarageRef.current=true;
+      setBrowseAllNodes(false);
+      setSelection(mapped);
+      onNavigate(tecdocPath(mapped));
+    }
+  },[garage,cars,selection.mfa_id,selection.ms_id,selection.gen_id,selection.q,selection.part,onNavigate]);
   const active=(!import.meta.env.PROD || import.meta.env.BASE_URL==='/')&&!selection.part;
   useEffect(()=>setCategoryFilter(''),[selection.gen_id]);
   const makes=useTecdoc('makes',{type:selection.type},active);
@@ -101,6 +123,19 @@ export function TecdocView({onNavigate}:{onNavigate:(path:string)=>void}) {
   const selectedModel=models.data?.list?.find((r:TecdocRow)=>String(r.MS_ID)===selection.ms_id);
   const selectedGeneration=generations.data?.list?.find((r:TecdocRow)=>String(r.GEN_ID)===selection.gen_id);
   const categoryList:TecdocRow[]=categories.data?.list || [];
+  const quickLeaves=useMemo(()=>findQuickServiceCategories(categoryList,8),[categoryList]);
+  useEffect(()=>{
+    if(!selection.gen_id||selection.str_id||selection.q||browseAllNodes)return;
+    if(!quickLeaves.length)return;
+    const firstLeafId=String(quickLeaves[0].STR_ID);
+    const next={...selection,str_id:firstLeafId,page:1};
+    setSelection(next);
+    onNavigate(tecdocPath(next));
+  },[selection,quickLeaves,browseAllNodes,onNavigate]);
+  const activeGarageCar=garage.find((car)=>{
+    const mapped=garageCarToTecdocSelection(car,cars);
+    return (mapped.gen_id&&mapped.gen_id===selection.gen_id)||(mapped.ms_id&&mapped.ms_id===selection.ms_id&&!selection.gen_id);
+  });
   const trail=categoryTrail(categoryList,selection.str_id);
   const visible=categoryFilter.trim()?categoryList.filter(r=>r.NAME.toLowerCase().includes(categoryFilter.trim().toLowerCase())):childCategories(categoryList,selection.str_id);
   const results=selection.q?search:parts;
@@ -109,22 +144,63 @@ export function TecdocView({onNavigate}:{onNavigate:(path:string)=>void}) {
   if(import.meta.env.PROD&&import.meta.env.BASE_URL!=='/')return <div className="p-6 bg-white border rounded-xl space-y-4"><h1 className="text-2xl font-bold">Онлайн-каталог TecDoc</h1><p className="text-sm text-slate-600">Подбор деталей и фотографии доступны в основной версии сайта.</p><a className={BUTTON} href={'https://akb-auto.vercel.app/#'+tecdocPath(selection)}>Открыть каталог TecDoc<ArrowRight size={18}/></a></div>;
   if(selection.part)return <TecdocDetail id={selection.part} type={selection.type} onNavigate={onNavigate} onBack={()=>change({part:''})} onOpen={openPart}/>;
   return <div className="space-y-6">
-    <header><p className="text-xs uppercase tracking-widest font-semibold text-[#D51D3B] mb-2">Каталог TecDoc</p><h1 className="font-display text-3xl sm:text-4xl font-bold">Найдите нужную деталь</h1><p className="text-sm text-slate-500 mt-2 max-w-2xl">Выберите автомобиль или введите артикул. Реальные фотографии, характеристики и применимость. Цену и наличие подтвердит магазин.</p></header>
+    <header><p className="text-xs uppercase tracking-widest font-semibold text-[#D51D3B] mb-2">Каталог TecDoc</p><h1 className="font-display text-3xl sm:text-4xl font-bold">Найдите нужную деталь</h1><p className="text-sm text-slate-500 mt-2 max-w-2xl">Выберите машину из гаража или введите артикул — совместимые детали загрузятся автоматически. Цену и наличие подтвердит магазин.</p></header>
     <form className="flex gap-2 bg-white p-3 rounded-xl border border-slate-200" onSubmit={e=>{e.preventDefault();if(query.trim().length>=2)change({q:query.trim(),brand:'',page:1,str_id:'',part:''});}}><label htmlFor="tecdoc-search" className="sr-only">Артикул для поиска в TecDoc</label><input id="tecdoc-search" className={CONTROL+' min-w-0'} value={query} maxLength={80} onChange={e=>setQuery(e.target.value)} placeholder="Артикул, например W7030"/><button type="submit" aria-label="Найти в TecDoc" className={BUTTON} disabled={query.trim().length<2}><Search size={18}/><span className="hidden sm:inline">Найти</span></button></form>
     {selection.q?<><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-semibold break-all">Поиск: {selection.q}{selection.brand?' · '+selection.brand:''}</h2><button type="button" className="text-sm underline min-h-10" onClick={()=>{setQuery('');change({q:'',brand:'',page:1});}}>Вернуться к выбору автомобиля</button></div>{selection.brand?<button type="button" className="underline text-sm min-h-10" onClick={()=>change({brand:''})}>Все бренды для этого артикула</button>:<p className="text-sm text-slate-500">Выберите бренд, чтобы открыть позиции, фотографии и аналоги.</p>}</>:<>
-      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-4" aria-label="Выбор автомобиля TecDoc">
+      <section className="bg-white border border-slate-200 rounded-xl p-4 sm:p-6 space-y-5" aria-label="Выбор автомобиля TecDoc">
+        <div className="pb-4 border-b border-slate-200/80 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <Car className="w-3.5 h-3.5 text-[#D51D3B]" aria-hidden="true"/>
+              <span>Выбрать авто из моего гаража</span>
+            </p>
+            <button type="button" onClick={()=>onNavigate('/tecdoc?mode=garage')} className="text-xs font-semibold text-[#D51D3B] hover:underline cursor-pointer">
+              {garage.length?'Настроить гараж':'+ Добавить авто в гараж'}
+            </button>
+          </div>
+          {garage.length>0?(
+            <div className="flex flex-wrap gap-2">
+              {garage.map((car)=>{
+                const isSelected=activeGarageCar?.id===car.id;
+                return <button key={car.id} type="button" onClick={()=>selectGarageCar(car)} className={`text-left rounded-lg border px-3.5 py-2 transition-colors cursor-pointer ${isSelected?'border-[#D51D3B] bg-[#D51D3B]/6 text-[#111318]':'border-slate-200 bg-[#F6F7F9] hover:border-slate-300 text-[#111318]'}`}>
+                  <span className="block text-sm font-semibold">{car.brand} {car.modelName}{car.year?` (${car.year})`:''}</span>
+                  {car.variantName&&<span className="block text-xs text-slate-500">{car.variantName}</span>}
+                </button>;
+              })}
+            </div>
+          ):(
+            <p className="text-xs text-slate-500">В гараже пока нет сохранённых машин — добавьте авто во вкладке «Мой гараж», и детали будут подбираться автоматически.</p>
+          )}
+        </div>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Тип транспорта</span><select className={CONTROL} value={selection.type} onChange={e=>change({type:e.target.value,mfa_id:'',ms_id:'',gen_id:'',str_id:'',page:1})}><option value="PC">Легковой автомобиль</option><option value="CV">Грузовой автомобиль</option><option value="Motorcycle">Мотоцикл</option></select></label>
-          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Марка автомобиля</span><select className={CONTROL} value={selection.mfa_id} disabled={!makes.data} onChange={e=>change({mfa_id:e.target.value,ms_id:'',gen_id:'',str_id:'',page:1})}><option value="">Выберите марку</option>{makes.data?.list?.map((m:TecdocRow)=><option key={m.MFA_ID} value={m.MFA_ID}>{m.MFA_BRAND}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Год выпуска</span><select className={CONTROL} value={selection.year} onChange={e=>change({year:e.target.value,ms_id:'',gen_id:'',str_id:'',page:1})}><option value="">Все годы</option>{Array.from({length:new Date().getFullYear()-1899},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y} value={y}>{y}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Модель автомобиля</span><select className={CONTROL} value={selection.ms_id} disabled={!models.data} onChange={e=>change({ms_id:e.target.value,gen_id:'',str_id:'',page:1})}><option value="">Выберите модель</option>{models.data?.list?.map((m:TecdocRow)=><option key={m.MS_ID} value={m.MS_ID}>{m.NAME} · {m.DATE_FROM?.slice(0,4)}–{m.DATE_TO?.slice(0,4)||'н.в.'}</option>)}</select></label>
-          <label className="text-xs font-semibold text-slate-600 space-y-2 sm:col-span-2"><span>Модификация и двигатель</span><select className={CONTROL} value={selection.gen_id} disabled={!generations.data} onChange={e=>change({gen_id:e.target.value,str_id:'',page:1})}><option value="">Выберите двигатель</option>{generations.data?.list?.map((m:TecdocRow)=><option key={m.GEN_ID} value={m.GEN_ID}>{formatGeneration(m)}</option>)}</select></label>
+          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Тип транспорта</span><select className={CONTROL} value={selection.type} onChange={e=>{setBrowseAllNodes(false);change({type:e.target.value,mfa_id:'',ms_id:'',gen_id:'',str_id:'',page:1});}}><option value="PC">Легковой автомобиль</option><option value="CV">Грузовой автомобиль</option><option value="Motorcycle">Мотоцикл</option></select></label>
+          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Марка автомобиля</span><select className={CONTROL} value={selection.mfa_id} disabled={!makes.data} onChange={e=>{setBrowseAllNodes(false);change({mfa_id:e.target.value,ms_id:'',gen_id:'',str_id:'',page:1});}}><option value="">Выберите марку</option>{makes.data?.list?.map((m:TecdocRow)=><option key={m.MFA_ID} value={m.MFA_ID}>{m.MFA_BRAND}</option>)}</select></label>
+          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Год выпуска</span><select className={CONTROL} value={selection.year} onChange={e=>{setBrowseAllNodes(false);change({year:e.target.value,ms_id:'',gen_id:'',str_id:'',page:1});}}><option value="">Все годы</option>{Array.from({length:new Date().getFullYear()-1899},(_,i)=>new Date().getFullYear()-i).map(y=><option key={y} value={y}>{y}</option>)}</select></label>
+          <label className="text-xs font-semibold text-slate-600 space-y-2"><span>Модель автомобиля</span><select className={CONTROL} value={selection.ms_id} disabled={!models.data} onChange={e=>{setBrowseAllNodes(false);change({ms_id:e.target.value,gen_id:'',str_id:'',page:1});}}><option value="">Выберите модель</option>{models.data?.list?.map((m:TecdocRow)=><option key={m.MS_ID} value={m.MS_ID}>{m.NAME} · {m.DATE_FROM?.slice(0,4)}–{m.DATE_TO?.slice(0,4)||'н.в.'}</option>)}</select></label>
+          <label className="text-xs font-semibold text-slate-600 space-y-2 sm:col-span-2"><span>Модификация и двигатель</span><select className={CONTROL} value={selection.gen_id} disabled={!generations.data} onChange={e=>{setBrowseAllNodes(false);change({gen_id:e.target.value,str_id:'',page:1});}}><option value="">Выберите двигатель</option>{generations.data?.list?.map((m:TecdocRow)=><option key={m.GEN_ID} value={m.GEN_ID}>{formatGeneration(m)}</option>)}</select></label>
         </div><RequestState request={makes}/><RequestState request={models}/><RequestState request={generations}/>
-        {selectedGeneration&&<p className="text-sm font-medium text-slate-800 bg-slate-50 rounded-lg p-3">{selectedMake?.MFA_BRAND} {selectedModel?.NAME} · {selection.year} · {formatGeneration(selectedGeneration)}</p>}
+        {(selectedGeneration||activeGarageCar)&&<div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-lg p-3">
+          <p className="text-sm font-medium text-slate-800">{selectedGeneration?`${selectedMake?.MFA_BRAND||activeGarageCar?.brand||''} ${selectedModel?.NAME||activeGarageCar?.modelName||''} · ${selection.year||activeGarageCar?.year||''} · ${formatGeneration(selectedGeneration)}`:`${activeGarageCar?.brand} ${activeGarageCar?.modelName} ${activeGarageCar?.year?`· ${activeGarageCar.year} г.`:''} ${activeGarageCar?.variantName?`· ${activeGarageCar.variantName}`:''}`}</p>
+          {onSaveCar&&selectedGeneration&&selectedMake&&selectedModel&&!activeGarageCar&&(()=>{
+            const matchedMake=cars.find(c=>c.path.match(/\/(?:car|make)\/(\d+)/)?.[1]===String(selectedMake.MFA_ID))||cars.find(c=>c.name.toUpperCase()===String(selectedMake.MFA_BRAND).toUpperCase());
+            const matchedModel=matchedMake?.models.find(m=>m.path.match(/\/model\/(\d+)/)?.[1]===String(selectedModel.MS_ID));
+            if(!matchedMake||!matchedModel)return null;
+            return <button type="button" onClick={()=>onSaveCar({id:`${matchedMake.name}|${matchedModel.path}|${selection.year}|${selectedGeneration.GEN_ID}`,brand:matchedMake.name,modelName:matchedModel.name,modelPath:matchedModel.path,year:selection.year,variantId:String(selectedGeneration.GEN_ID),variantName:formatGeneration(selectedGeneration)})} className="h-9 px-3 rounded-lg bg-white border border-slate-300 hover:border-[#D51D3B] hover:text-[#D51D3B] text-xs font-semibold text-[#111318] transition-colors cursor-pointer shrink-0">+ Сохранить в гараж</button>;
+          })()}
+        </div>}
         {generations.data&&!generations.data.list?.length&&<p className="text-sm text-slate-500">Для выбранного года модификации не найдены. Проверьте год или модель.</p>}
       </section>
       <RequestState request={categories}/>
-      {categories.data&&<section className="space-y-4" aria-label="Категории деталей TecDoc"><div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" className="underline min-h-10" onClick={()=>{setCategoryFilter('');change({str_id:'',page:1});}}>Все узлы</button>{trail.map(c=><span key={c.STR_ID} className="inline-flex items-center gap-2"><span>/</span><button type="button" className="underline min-h-10" onClick={()=>{setCategoryFilter('');change({str_id:String(c.STR_ID),page:1});}}>{c.NAME}</button></span>)}</div><label className="block"><span className="sr-only">Найти категорию детали</span><input className={CONTROL+' max-w-lg'} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} placeholder="Найти узел: фильтр, тормоза, подвеска"/></label><div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">{visible.map(c=><button type="button" key={c.STR_ID} className="bg-white border border-slate-200 rounded-lg p-3 text-sm text-left flex items-center justify-between gap-2 min-h-12 hover:border-[#D51D3B]" onClick={()=>{setCategoryFilter('');change({str_id:String(c.STR_ID),page:1});}}><span>{c.NAME}{categoryFilter&&<span className="block text-xs text-slate-400 mt-1">{categoryTrail(categoryList,String(c.STR_ID)).slice(0,-1).map(p=>p.NAME).join(" / ")}</span>}</span><ArrowRight size={16} className="shrink-0 text-slate-400"/></button>)}</div>{categoryFilter&&!visible.length&&<p className="text-sm text-slate-500">Категории не найдены.</p>}</section>}
+      {categories.data&&<section className="space-y-4" aria-label="Категории деталей TecDoc">
+        {quickLeaves.length>0&&<div className="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Популярные детали под это авто</p>
+          <div className="flex flex-wrap gap-2">
+            {quickLeaves.map((leaf)=><button key={leaf.STR_ID} type="button" onClick={()=>{setBrowseAllNodes(false);setCategoryFilter('');change({str_id:String(leaf.STR_ID),page:1});}} className={`h-9 px-3.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${String(leaf.STR_ID)===selection.str_id?'bg-[#D51D3B] border-[#D51D3B] text-white':'bg-[#F6F7F9] border-slate-200 text-[#111318] hover:border-slate-300'}`}>{leaf.NAME}</button>)}
+          </div>
+        </div>}
+        <div className="flex flex-wrap items-center gap-2 text-sm"><button type="button" className="underline min-h-10" onClick={()=>{setBrowseAllNodes(true);setCategoryFilter('');change({str_id:'',page:1});}}>Все узлы</button>{trail.map(c=><span key={c.STR_ID} className="inline-flex items-center gap-2"><span>/</span><button type="button" className="underline min-h-10" onClick={()=>{setBrowseAllNodes(true);setCategoryFilter('');change({str_id:String(c.STR_ID),page:1});}}>{c.NAME}</button></span>)}</div>
+        <label className="block"><span className="sr-only">Найти категорию детали</span><input className={CONTROL+' max-w-lg'} value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)} placeholder="Найти узел: фильтр, тормоза, подвеска"/></label>
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">{visible.map(c=><button type="button" key={c.STR_ID} className="bg-white border border-slate-200 rounded-lg p-3 text-sm text-left flex items-center justify-between gap-2 min-h-12 hover:border-[#D51D3B]" onClick={()=>{setBrowseAllNodes(true);setCategoryFilter('');change({str_id:String(c.STR_ID),page:1});}}><span>{c.NAME}{categoryFilter&&<span className="block text-xs text-slate-400 mt-1">{categoryTrail(categoryList,String(c.STR_ID)).slice(0,-1).map(p=>p.NAME).join(" / ")}</span>}</span><ArrowRight size={16} className="shrink-0 text-slate-400"/></button>)}</div>{categoryFilter&&!visible.length&&<p className="text-sm text-slate-500">Категории не найдены.</p>}</section>}
     </>}
     {!selection.q&&parts.data&&<p className="text-sm text-amber-900 bg-amber-50 rounded-lg p-3">Учитывайте условия применения у каждой позиции: дата производства, код двигателя и сторона установки могут отличаться.</p>}
     {selection.q&&selection.brand&&<p className="text-sm text-slate-500">Сначала точные совпадения, затем связанные позиции и замены из каталога. Проверяйте артикул и применимость.</p>}

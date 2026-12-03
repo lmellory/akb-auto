@@ -450,6 +450,8 @@ export default function App() {
             queryResult={catalogResult}
             cartQuantities={cartQuantities}
             activeCar={garage[0] ?? null}
+            garage={garage}
+            cars={dataset.cars}
             onUpdateFilters={(patch) =>
               applyCatalog(route.category,{...filters,...patch,page:patch.page ?? 1})
             }
@@ -502,8 +504,8 @@ export default function App() {
             loading={authLoading}
             configured={authConfigured}
             authError={authError}
-            garageCount={garage.length}
-            activeCar={garage[0] ?? null}
+            garage={garage}
+            cars={dataset.cars}
             cartCount={cartTotalCount}
             onLogout={handleLogout}
             onNavigate={navigate}
