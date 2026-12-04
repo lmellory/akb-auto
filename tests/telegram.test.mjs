@@ -209,7 +209,7 @@ test('sends welcome GIF on /start, activates invite links, and switches seller s
   );
   assert.equal(startRes.status, 200);
   assert.equal(outbox[0].method, 'sendAnimation');
-  assert.match(outbox[0].body.animation, /tg-welcome-banner\.gif(\?v=\d+)?$/);
+  assert.match(outbox[0].body.animation, /tg-welcome-banner\.mp4(\?v=\d+)?$/);
   assert.match(outbox[0].body.caption, /Создатель/);
 
   // 2. Owner creates seller invite via store and new user redeems /start inv_...
