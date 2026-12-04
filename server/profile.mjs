@@ -210,18 +210,20 @@ export function createProfileService({
 
     if (!enabled) {
       return json(
-        { enabled: false, authenticated: false, garage: [], cart: [], orders: [], version: 0, updatedAt: null },
-        200,
+        { enabled: false, error: 'Profile storage unavailable' },
+        503,
       );
     }
 
-    const session = await readVerifiedSessionAsync(request, {
+    let session;
+    try { session = await readVerifiedSessionAsync(request, {
       clientSecret,
       sessionSecret,
       kvUrl: cleanUrl,
       kvToken,
       fetchImpl,
     });
+    } catch { return json({ error: 'Session verification unavailable' }, 503); }
     if (!session || !session.sub) {
       return json({ enabled: true, authenticated: false, error: 'Unauthorized' }, 401);
     }

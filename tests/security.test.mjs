@@ -193,7 +193,7 @@ test('profile sanitizer strips arbitrary image URLs and invalid modelPath', asyn
     return new Response('Not found', { status: 404 });
   };
   const { signSession } = await import('../server/auth.mjs');
-  const token = signSession({ sub: 'u1', name: 'Alex', email: 'a@b.c', exp: Date.now() + 60000 }, 's1');
+  const token = signSession({ jti: '1234567890abcdef12345678', sub: 'u1', name: 'Alex', email: 'a@b.c', exp: Date.now() + 60000 }, 's1');
   const cookie = `akb_session=${encodeURIComponent(token)}`;
   const svc = createProfileService({ kvUrl: 'https://r.upstash.io', kvToken: 't', sessionSecret: 's1', fetchImpl: fetchMock });
 
@@ -255,12 +255,12 @@ test('tecdoc applies Redis distributed rate limiting across cold containers', as
     return Response.json({ success: true, data: { list: [] } });
   };
 
-  const svcA = createTecdocService({ apiKey: 'k', kvUrl: 'https://redis.upstash.io', kvToken: 't', fetchImpl: fetchMock });
+  const svcA = createTecdocService({reserveBudget:async()=>({status:'allowed'}), apiKey: 'k', kvUrl: 'https://redis.upstash.io', kvToken: 't', fetchImpl: fetchMock });
   const r1 = await svcA(new Request('https://akb-auto.vercel.app/api/tecdoc?op=makes'), { ip: '1.2.3.4' });
   assert.equal(r1.status, 200);
 
   // Separate container instance hitting shared Redis limit for same IP
-  const svcB = createTecdocService({ apiKey: 'k', kvUrl: 'https://redis.upstash.io', kvToken: 't', fetchImpl: fetchMock });
+  const svcB = createTecdocService({reserveBudget:async()=>({status:'allowed'}), apiKey: 'k', kvUrl: 'https://redis.upstash.io', kvToken: 't', fetchImpl: fetchMock });
   const r2 = await svcB(new Request('https://akb-auto.vercel.app/api/tecdoc?op=makes'), { ip: '1.2.3.4' });
   assert.equal(r2.status, 429);
   assert.equal(upstreamCalls, 1);

@@ -127,11 +127,11 @@ test('parseOilSpecs extracts viscosity, group, and volume', () => {
 
 test('enrichProduct cleans raw 1C titles into readable storefront names', () => {
   const p1 = enriched.find((p) => p.id === 'p1')!;
-  assert.equal(p1.displayTitle, 'Bosch S5');
+  assert.equal(p1.displayTitle, 'Bosch S5 · 100 А·ч');
   assert.deepEqual(p1.specChips, ['100 А·ч', '830 А']);
 
   const p2 = enriched.find((p) => p.id === 'p2')!;
-  assert.equal(p2.displayTitle, 'Perion P100');
+  assert.equal(p2.displayTitle, 'Perion P100 · 100 А·ч');
   assert.deepEqual(p2.specChips, ['100 А·ч', '830 А', 'Обратная (-+)']);
 
   const p7 = enriched.find((p) => p.id === 'p7')!;

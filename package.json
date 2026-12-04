@@ -8,7 +8,7 @@
     "build": "vite build && node tools/build-pwa.mjs",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
-    "test": "tsx src/utils/catalog.test.ts && tsx src/utils/routing.test.ts && tsx src/utils/profileSync.test.ts && tsx src/utils/relatedProducts.test.ts && node tests/tecdoc.test.mjs && node tests/profile.test.mjs && node tests/orders.test.mjs && node tests/order-reliability.test.mjs && node tests/telegram.test.mjs && node tests/security.test.mjs && tsx src/utils/tecdoc.test.ts && node --test tests/pwa.test.cjs tests/domain.test.cjs",
+    "test": "tsx src/utils/catalog.test.ts && tsx src/utils/routing.test.ts && tsx src/utils/profileSync.test.ts && tsx src/utils/relatedProducts.test.ts && node tests/tecdoc.test.mjs && node tests/profile.test.mjs && node tests/orders.test.mjs && node tests/order-reliability.test.mjs && node tests/telegram.test.mjs && node tests/security.test.mjs && node tests/security-followup.test.mjs && node tests/tecdoc-budget.test.mjs && tsx src/utils/tecdoc.test.ts && node --test tests/pwa.test.cjs tests/domain.test.cjs",
     "typecheck": "tsc --noEmit",
     "dev:api": "node tools/dev-tecdoc.mjs"
   },

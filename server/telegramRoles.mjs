@@ -451,7 +451,7 @@ export function createTelegramRoleStore({
       return { ok: false, error: 'Ссылка-приглашение недействительна или устарела.' };
     }
     const key = `akb:tg:invite:${code}`;
-    const got = await redisGet(key);
+    const got = await redisCommand(['GETDEL', key]);
     if (!got.ok || typeof got.result !== 'string') {
       return { ok: false, error: 'Ссылка-приглашение уже использована или истекла.' };
     }
@@ -461,7 +461,6 @@ export function createTelegramRoleStore({
     } catch {
       return { ok: false, error: 'Приглашение повреждено.' };
     }
-    await redisCommand(['DEL', key]);
 
     const userId = normalizeChatId(user?.id);
     if (!userId) return { ok: false, error: 'Не удалось определить пользователя Telegram.' };

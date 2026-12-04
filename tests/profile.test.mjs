@@ -52,10 +52,10 @@ function createRedisMock(store = new Map()) {
   };
 }
 
-test('returns enabled=false when Upstash/KV is not configured', async () => {
+test('returns unavailable when Upstash/KV is not configured', async () => {
   const svc = createProfileService({});
   const res = await svc(new Request('https://akb-auto.vercel.app/api/profile'));
-  assert.equal(res.status, 200);
+  assert.equal(res.status, 503);
   const data = await res.json();
   assert.equal(data.enabled, false);
 });
@@ -76,7 +76,7 @@ test('rejects unauthenticated GET and PUT when storage is enabled', async () => 
 
 test('GET returns 502 on Redis failure or corrupt payload instead of blank profile', async () => {
   const token = signSession(
-    { sub: 'google-42', name: 'Alex', email: 'alex@example.com', exp: Date.now() + 60000 },
+    { jti: '1234567890abcdef12345678', sub: 'google-42', name: 'Alex', email: 'alex@example.com', exp: Date.now() + 60000 },
     'secret123',
   );
   const cookie = `akb_session=${encodeURIComponent(token)}`;
@@ -86,7 +86,7 @@ test('GET returns 502 on Redis failure or corrupt payload instead of blank profi
     kvUrl: 'https://example-redis.upstash.io',
     kvToken: 'tok',
     sessionSecret: 'secret123',
-    fetchImpl: async () => new Response('Redis down', { status: 500 }),
+    fetchImpl: async url => String(url).includes('akb%3Arevoked') ? Response.json({result:null}) : new Response('Redis down', { status: 500 }),
   });
   const res500 = await failSvc(
     new Request('https://akb-auto.vercel.app/api/profile', { headers: { cookie } }),
@@ -98,7 +98,7 @@ test('GET returns 502 on Redis failure or corrupt payload instead of blank profi
     kvUrl: 'https://example-redis.upstash.io',
     kvToken: 'tok',
     sessionSecret: 'secret123',
-    fetchImpl: async () => Response.json({ error: 'rate limited' }),
+    fetchImpl: async url => String(url).includes('akb%3Arevoked') ? Response.json({result:null}) : Response.json({ error: 'rate limited' }),
   });
   const resBadShape = await badShapeSvc(
     new Request('https://akb-auto.vercel.app/api/profile', { headers: { cookie } }),
@@ -110,7 +110,7 @@ test('GET returns 502 on Redis failure or corrupt payload instead of blank profi
     kvUrl: 'https://example-redis.upstash.io',
     kvToken: 'tok',
     sessionSecret: 'secret123',
-    fetchImpl: async () => Response.json({ result: '{not-valid-json' }),
+    fetchImpl: async url => String(url).includes('akb%3Arevoked') ? Response.json({result:null}) : Response.json({ result: '{not-valid-json' }),
   });
   const resCorrupt = await corruptSvc(
     new Request('https://akb-auto.vercel.app/api/profile', { headers: { cookie } }),
@@ -143,7 +143,7 @@ test('PUT and GET sync sanitized garage and cart and detect version conflicts', 
   });
 
   const token = signSession(
-    { sub: 'google-42', name: 'Alex', email: 'alex@example.com', exp: Date.now() + 60000 },
+    { jti: '1234567890abcdef12345678', sub: 'google-42', name: 'Alex', email: 'alex@example.com', exp: Date.now() + 60000 },
     'secret123',
   );
   const cookie = `akb_session=${encodeURIComponent(token)}`;

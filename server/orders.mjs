@@ -213,7 +213,8 @@ export function createOrdersService({
     const carLabel = cleanText(parsed.carLabel, 180);
     const comment = cleanText(parsed.comment, 400);
 
-    const session =
+    let session;
+    try { session =
       hasRedis || clientSecret || sessionSecret
         ? await readVerifiedSessionAsync(request, {
             clientSecret,
@@ -223,6 +224,8 @@ export function createOrdersService({
             fetchImpl,
           })
         : null;
+
+    } catch { return json({ error: 'Не удалось проверить вход. Повторите отправку позже.' }, 503); }
 
     const order = {
       id: formatOrderId(stamp),

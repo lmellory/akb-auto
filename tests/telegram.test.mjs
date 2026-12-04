@@ -53,6 +53,9 @@ function createTelegramRedisMock(store = new Map(), tgOutbox = []) {
           store.set(cmd[1], String(cmd[2] ?? ''));
           return Response.json({ result: 'OK' });
         }
+        if (cmd[0] === 'GETDEL') {
+          const value=store.get(cmd[1])??null;store.delete(cmd[1]);return Response.json({result:value});
+        }
         if (cmd[0] === 'DEL') {
           const existed = store.delete(cmd[1]) ? 1 : 0;
           return Response.json({ result: existed });

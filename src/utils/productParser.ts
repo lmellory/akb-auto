@@ -149,7 +149,7 @@ export function buildCleanBatteryTitle(
   const ahPart = specs.capacityAh !== null ? `${specs.capacityAh} А·ч` : '';
 
   if (cleanBrand && seriesPart) {
-    return `${cleanBrand}${seriesPart}`;
+    return `${cleanBrand}${seriesPart}${ahPart ? ` · ${ahPart}` : ''}`;
   }
   if (cleanBrand && ahPart) {
     return `Аккумулятор ${cleanBrand} ${ahPart}`;

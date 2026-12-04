@@ -34,7 +34,7 @@ export function ProductCard({
           e.preventDefault();
           onOpenProduct(product.id);
         }}
-        className="relative aspect-[4/3] bg-white border-b border-slate-100 flex items-center justify-center p-3 overflow-hidden"
+        className="relative h-36 sm:h-auto sm:aspect-[4/3] bg-white border-b border-slate-100 flex items-center justify-center p-3 overflow-hidden"
         aria-label={`Подробнее о ${product.displayTitle}`}
       >
         {showImage ? (
@@ -63,7 +63,7 @@ export function ProductCard({
       </a>
 
       {/* Structured card body */}
-      <div className="p-4 sm:p-5 flex-1 flex flex-col">
+      <div className="p-3 sm:p-5 flex-1 flex flex-col">
         {/* Unboxed Brand · Article metadata line */}
         <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1.5 min-w-0">
           <span className="font-semibold uppercase tracking-wide text-slate-600 truncate max-w-[60%]">
@@ -84,14 +84,14 @@ export function ProductCard({
             e.preventDefault();
             onOpenProduct(product.id);
           }}
-          className="min-h-[2.7em] text-[15px] font-semibold text-[#111318] leading-snug line-clamp-2 group-hover:text-[#D51D3B] transition-colors mb-2"
+          className="sm:min-h-[2.7em] text-[15px] font-semibold text-[#111318] leading-snug line-clamp-2 group-hover:text-[#D51D3B] transition-colors mb-2"
         >
           {product.displayTitle}
         </a>
 
         {/* Parsed technical specifications as quiet inline monospace text */}
         {product.specChips.length > 0 && (
-          <p className="text-xs font-mono-num text-slate-600 mb-4 leading-relaxed">
+          <p className="text-xs font-mono-num text-slate-600 mb-2 sm:mb-4 leading-relaxed">
             {product.specChips.join(' · ')}
           </p>
         )}

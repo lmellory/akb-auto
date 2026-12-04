@@ -1,3 +1,4 @@
+import { reserveTecdocBudget } from './tecdocBudget.mjs';
 import crypto from 'node:crypto';
 import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
 
@@ -180,6 +181,9 @@ async function exceedsRedisRateLimit({ ip, bucket, limit, globalLimit, kvUrl, kv
 
 export function createTecdocService({
   apiKey,
+  dailyLimit = 1000,
+  monthlyLimit = 20000,
+  reserveBudget = reserveTecdocBudget,
   kvUrl = '',
   kvToken = '',
   rateSalt = 'tecdoc',
@@ -261,6 +265,10 @@ export function createTecdocService({
         cacheKey,
         (async () => {
           try {
+            const budget = await reserveBudget({kvUrl,kvToken,fetchImpl,stamp,dailyLimit,monthlyLimit});
+            if (budget.status !== 'allowed') return { error: budget.status === 'exhausted'
+              ? 'Достигнут лимит онлайн-подбора. Обратитесь в магазин для подбора детали.'
+              : 'Онлайн-подбор временно недоступен. Повторите позже.', status: budget.status === 'exhausted' ? 429 : 503 };
             const result = await fetchImpl(url, {
               headers: { 'X-API-KEY': apiKey, Accept: 'application/json' },
               signal: AbortSignal.timeout(15000),

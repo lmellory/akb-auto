@@ -46,8 +46,10 @@ interface AccountViewProps {
 }
 
 const ERROR_MESSAGES: Record<string, string> = {
+  session_unavailable: 'Не удалось проверить вход. Проверьте соединение и обновите страницу. Локальные данные сохранены.',
+  logout_failed: 'Не удалось завершить сессию. Вы ещё в аккаунте — проверьте соединение и повторите выход.',
   not_configured:
-    'Вход через Google ещё не настроен на сервере (нужны переменные GOOGLE_CLIENT_ID и GOOGLE_CLIENT_SECRET в Vercel).',
+    'Вход через Google временно недоступен. Попробуйте позже.',
   access_denied: 'Вы отменили вход через Google.',
   invalid_state: 'Сессия входа устарела. Попробуйте войти ещё раз.',
   token_exchange_failed: 'Не удалось подтвердить вход в Google. Попробуйте снова.',
@@ -464,8 +466,8 @@ export function AccountView({
                         >
                           {order.status === 'received'
                             ? order.notificationDelivered
-                              ? 'Принята · уведомление передано'
-                              : 'Принята магазином'
+                              ? 'Получена · уведомление доставлено'
+                              : 'Получена · ждёт подтверждения'
                             : 'Локальный черновик'}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-medium">

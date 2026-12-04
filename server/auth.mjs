@@ -50,51 +50,41 @@ export function readVerifiedSession(request, { clientSecret = '', sessionSecret 
   return verifySession(cookies[SESSION_COOKIE], signingSecret);
 }
 
+export class SessionStoreUnavailableError extends Error {
+  constructor() { super('Session verification temporarily unavailable'); this.status = 503; }
+}
+
 export async function isTokenRevoked(jti, { kvUrl = '', kvToken = '', fetchImpl = fetch } = {}) {
-  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
-  if (!cleanUrl || !kvToken || !jti || !/^[a-f0-9]{16,64}$/i.test(jti)) return false;
+  const cleanUrl = String(kvUrl || '').trim().replace(/\/+$/, '');
+  if (!cleanUrl || !kvToken || !/^[a-f0-9]{16,64}$/i.test(jti || '')) throw new SessionStoreUnavailableError();
   try {
     const res = await fetchImpl(`${cleanUrl}/get/${encodeURIComponent(`akb:revoked:${jti}`)}`, {
-      headers: { Authorization: `Bearer ${kvToken}` },
-      signal: AbortSignal.timeout(4000),
+      headers: { Authorization: `Bearer ${kvToken}` }, signal: AbortSignal.timeout(4000),
     });
-    if (!res.ok) return false;
-    const payload = await res.json().catch(() => null);
-    return payload?.result === '1';
-  } catch {
-    return false;
-  }
+    const payload = res.ok ? await res.json() : null;
+    if (!payload || payload.error || !('result' in payload) || ![null, '1'].includes(payload.result)) throw new Error('Invalid revocation response');
+    return payload.result === '1';
+  } catch { throw new SessionStoreUnavailableError(); }
 }
 
 export async function revokeToken(jti, expMs, { kvUrl = '', kvToken = '', fetchImpl = fetch } = {}) {
-  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
-  if (!cleanUrl || !kvToken || !jti || !/^[a-f0-9]{16,64}$/i.test(jti)) return;
+  const cleanUrl = String(kvUrl || '').trim().replace(/\/+$/, '');
+  if (!cleanUrl || !kvToken || !/^[a-f0-9]{16,64}$/i.test(jti || '')) throw new SessionStoreUnavailableError();
   const ttl = Math.max(60, Math.min(SESSION_TTL_SECONDS, Math.ceil((expMs - Date.now()) / 1000) || SESSION_TTL_SECONDS));
   try {
-    await fetchImpl(cleanUrl, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${kvToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(['SET', `akb:revoked:${jti}`, '1', 'EX', String(ttl)]),
-      signal: AbortSignal.timeout(4000),
+    const res = await fetchImpl(cleanUrl, {
+      method: 'POST', headers: { Authorization: `Bearer ${kvToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['SET', `akb:revoked:${jti}`, '1', 'EX', String(ttl)]), signal: AbortSignal.timeout(4000),
     });
-  } catch {
-    // ignore transient storage error on logout
-  }
+    const payload = res.ok ? await res.json() : null;
+    if (payload?.error || payload?.result !== 'OK') throw new Error('Revocation was not stored');
+  } catch { throw new SessionStoreUnavailableError(); }
 }
 
-export async function readVerifiedSessionAsync(
-  request,
-  { clientSecret = '', sessionSecret = '', kvUrl = '', kvToken = '', fetchImpl = fetch } = {},
-) {
-  const session = readVerifiedSession(request, { clientSecret, sessionSecret });
-  if (!session) return null;
-  if (session.jti && kvUrl && kvToken) {
-    const revoked = await isTokenRevoked(session.jti, { kvUrl, kvToken, fetchImpl });
-    if (revoked) return null;
-  }
+export async function readVerifiedSessionAsync(request, options = {}) {
+  const session = readVerifiedSession(request, options);
+  if (!session || !/^[a-f0-9]{16,64}$/i.test(session.jti || '')) return null;
+  if (await isTokenRevoked(session.jti, options)) return null;
   return session;
 }
 
@@ -183,13 +173,15 @@ export function createGoogleAuthService({
     const cookies = parseCookies(request.headers.get('cookie') || '');
 
     if (action === 'session') {
-      const user = await readVerifiedSessionAsync(request, {
+      let user;
+      try { user = await readVerifiedSessionAsync(request, {
         clientSecret,
         sessionSecret,
         kvUrl,
         kvToken,
         fetchImpl,
       });
+      } catch { return jsonResponse({ error: 'Не удалось проверить сессию. Повторите попытку.' }, 503); }
       return jsonResponse({
         authenticated: Boolean(user),
         configured,
@@ -206,7 +198,8 @@ export function createGoogleAuthService({
       }
       const current = verifySession(cookies[SESSION_COOKIE], signingSecret);
       if (current?.jti) {
-        await revokeToken(current.jti, current.exp, { kvUrl, kvToken, fetchImpl });
+        try { await revokeToken(current.jti, current.exp, { kvUrl, kvToken, fetchImpl }); }
+        catch { return jsonResponse({ error: 'Не удалось завершить сессию. Повторите выход.' }, 503); }
       }
       return jsonResponse(
         { ok: true },

@@ -54,14 +54,13 @@ export default function App() {
     dataset,
     productMap,
     authUser: auth.authUser,
-    authLoading: auth.authLoading,
+    authLoading: auth.authLoading || auth.authUnavailable,
     onNotify: setToast,
     onOpenCartDrawer: openCartDrawer,
   });
 
   const handleLogout = useCallback(async () => {
-    await auth.handleLogout();
-    store.resetOnLogout();
+    if (await auth.handleLogout()) store.resetOnLogout();
   }, [auth.handleLogout, store.resetOnLogout]);
 
   const loadCatalog = useCallback(async () => {
@@ -397,7 +396,7 @@ export default function App() {
           <AccountView
             user={auth.authUser}
             loading={auth.authLoading}
-            configured={auth.authConfigured}
+            configured={auth.authConfigured && !auth.authUnavailable}
             cloudSyncEnabled={store.cloudSyncEnabled}
             syncStatus={store.syncStatus}
             syncError={store.syncError}
