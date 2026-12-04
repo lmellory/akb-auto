@@ -10,7 +10,7 @@ import {
 } from './telegramRoles.mjs';
 
 const SITE_URL = 'https://akb-auto.vercel.app';
-const WELCOME_GIF_URL = `${SITE_URL}/assets/tg-welcome-banner.mp4?v=3`;
+const WELCOME_GIF_URL = `${SITE_URL}/assets/tg-welcome-banner.mp4?v=4`;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
