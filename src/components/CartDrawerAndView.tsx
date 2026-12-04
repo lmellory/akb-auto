@@ -259,7 +259,7 @@ function CartOrderFlow({
               Заявка принята сервером
             </p>
             <h2 className="font-display text-2xl font-bold text-[#111318]">
-              Номер заказа: <span className="font-mono-num">{receipt.order.id}</span>
+              Номер заказа: <span className="font-mono-num break-all">{receipt.order.id}</span>
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
               {receipt.replayed
