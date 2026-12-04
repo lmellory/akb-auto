@@ -223,7 +223,7 @@ export function Header({
         </div>
 
         {/* Main navigation row */}
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4 lg:gap-8">
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4 lg:gap-8">
           {/* Zone 1: Brand mark */}
           <a
             href="#/"
@@ -322,7 +322,7 @@ export function Header({
           </nav>
 
           {/* Zone 3: Mobile search trigger + Primary Cart/List CTA */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setMobileSearchOpen((v) => !v)}
@@ -370,7 +370,7 @@ export function Header({
               type="button"
               onClick={onOpenCartDrawer}
               aria-label={`Список заказа, позиций: ${cartCount}`}
-              className="inline-flex items-center gap-2 h-10 px-4 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-2 h-10 px-2.5 sm:px-4 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-white text-sm font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline">Список</span>
