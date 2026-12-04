@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ArrowRight,
   Car,
   CheckCircle2,
@@ -6,6 +7,7 @@ import {
   LogOut,
   MapPin,
   Phone,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   ShoppingBag,
@@ -13,6 +15,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { CarMake, GarageCar, OrderHistoryEntry } from '../types/akb';
+import type { CloudSyncStatus } from '../utils/profileSync';
 import { STORE_INFO } from '../constants/assets';
 import { garageCarToTecdocSelection, tecdocPath } from '../utils/tecdoc';
 
@@ -28,6 +31,10 @@ interface AccountViewProps {
   loading: boolean;
   configured: boolean;
   cloudSyncEnabled?: boolean;
+  syncStatus?: CloudSyncStatus;
+  syncError?: string | null;
+  onRetrySync?: () => void;
+  onAcceptCloudProfile?: () => void;
   authError: string | null;
   garage: GarageCar[];
   cars: CarMake[];
@@ -76,6 +83,10 @@ export function AccountView({
   loading,
   configured,
   cloudSyncEnabled = false,
+  syncStatus = 'local',
+  syncError = null,
+  onRetrySync,
+  onAcceptCloudProfile,
   authError,
   garage,
   cars,
@@ -164,10 +175,22 @@ export function AccountView({
                       <CheckCircle2 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                       <span>Google аккаунт подключён</span>
                     </span>
-                    <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-[#F6F7F9] border border-slate-200/80 text-xs font-medium text-slate-600">
-                      {cloudSyncEnabled
-                        ? 'Облачная синхронизация активна'
-                        : 'Локальное сохранение в браузере'}
+                    <span
+                      className={`inline-flex items-center px-2.5 py-1 rounded-md border text-xs font-medium ${
+                        syncStatus === 'conflict' || syncStatus === 'error'
+                          ? 'bg-amber-50 border-amber-200/80 text-amber-800'
+                          : 'bg-[#F6F7F9] border-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      {syncStatus === 'conflict'
+                        ? 'Конфликт версий профиля'
+                        : syncStatus === 'error'
+                          ? 'Ошибка синхронизации'
+                          : syncStatus === 'loading' || syncStatus === 'syncing'
+                            ? 'Синхронизация с облаком…'
+                            : cloudSyncEnabled
+                              ? 'Облачная синхронизация активна'
+                              : 'Локальное сохранение в браузере'}
                     </span>
                   </div>
                   <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111318] truncate">
@@ -180,6 +203,39 @@ export function AccountView({
                   )}
                 </div>
               </div>
+
+              {(syncStatus === 'error' || syncStatus === 'conflict') && syncError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+                    <span>{syncError}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {onRetrySync && (
+                      <button
+                        type="button"
+                        onClick={onRetrySync}
+                        className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-white border border-amber-300 hover:border-amber-500 text-xs font-semibold text-amber-900 cursor-pointer"
+                      >
+                        <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Повторить</span>
+                      </button>
+                    )}
+                    {syncStatus === 'conflict' && onAcceptCloudProfile && (
+                      <button
+                        type="button"
+                        onClick={onAcceptCloudProfile}
+                        className="inline-flex items-center h-8 px-3 rounded-lg bg-[#111318] hover:bg-[#D51D3B] text-xs font-semibold text-white cursor-pointer"
+                      >
+                        Загрузить с сервера
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-5 border-t border-slate-200/80 flex flex-wrap items-center gap-3">
                 <button
@@ -398,6 +454,19 @@ export function AccountView({
                             hour: '2-digit',
                             minute: '2-digit',
                           })}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded border font-medium ${
+                            order.status === 'received'
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                              : 'bg-white border-slate-200 text-slate-500'
+                          }`}
+                        >
+                          {order.status === 'received'
+                            ? order.notificationDelivered
+                              ? 'Принята · уведомление передано'
+                              : 'Принята магазином'
+                            : 'Локальный черновик'}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-600 font-medium">
                           {order.deliveryMethod === 'delivery' ? 'Доставка ПМР' : 'Самовывоз'}

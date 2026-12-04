@@ -15,12 +15,14 @@
 .
 ├── api/                         # Тонкие Vercel Serverless entrypoint'ы
 │   ├── auth/google.js           # OAuth авторизация, сессия и logout
+│   ├── orders.js                # Серверный приём заявок и уведомления магазину
 │   ├── profile.js               # Синхронизация профиля пользователя
 │   └── tecdoc.js                # Прокси запросов к TecDoc API
 │
 ├── server/                      # Серверная бизнес-логика и безопасность
 │   ├── auth.mjs                 # OAuth 2.0, cookie/JWT, Redis-отзыв jti и rate-limit
-│   ├── profile.mjs              # Валидация и хранение корзины, гаража и заказов в Redis
+│   ├── orders.mjs               # Валидация заявок, сохранение в Redis, Telegram/Webhook
+│   ├── profile.mjs              # Версионирование (CAS), `502` при сбое и хранение профиля
 │   ├── security.mjs             # Заголовки безопасности, origin-проверки, CSP helpers
 │   └── tecdoc.mjs               # Клиент TecDoc V2 и Redis-лимитер запросов
 │
@@ -30,14 +32,15 @@
 │   ├── index.css                # Базовые стили и дизайн-токены
 │   ├── hooks/
 │   │   ├── useAuthSession.ts    # Состояние авторизации Google, URL cleanup, logout
-│   │   └── useProfileStore.ts   # Корзина, гараж, заказы, localStorage и Redis-синк
+│   │   └── useProfileStore.ts   # Корзина, гараж, заказы, конфликты версий и Redis-синк
 │   ├── utils/
 │   │   ├── routing.ts           # Hash/path парсинг маршрутов и фильтров каталога
+│   │   ├── profileSync.ts       # 3-way merge профилей и отслеживание удалений
 │   │   ├── catalogFilter.ts     # Фильтрация, сортировка и подбор по параметрам
 │   │   ├── productParser.ts     # Парсинг характеристик и брендов товаров
 │   │   ├── tecdoc.ts            # Клиентские запросы и маппинг моделей TecDoc
 │   │   ├── assetUrl.ts          # Базовые URL ассетов (Vercel / GitHub Pages)
-│   │   └── *.test.ts            # Unit-тесты утилит (catalog, routing, tecdoc)
+│   │   └── *.test.ts            # Unit-тесты утилит (catalog, routing, profileSync, tecdoc)
 │   ├── components/              # UI-компоненты страниц и модальных окон
 │   ├── constants/
 │   │   └── assets.ts            # Маппинг локальных изображений магазина и категорий
@@ -46,7 +49,8 @@
 │
 ├── tests/                       # Интеграционные и контрактовые тесты
 │   ├── domain.test.cjs          # Проверка домена и метаданных
-│   ├── profile.test.mjs         # Проверка изоляции и валидации профиля
+│   ├── orders.test.mjs          # Проверка приёма заявок, rate-limit и уведомлений
+│   ├── profile.test.mjs         # Проверка версий (409), сбоев Redis (502) и валидации
 │   ├── pwa.test.cjs             # Проверка PWA-манифеста, SW и legacy-ассетов
 │   ├── security.test.mjs        # Проверка auth, origin, CSRF, rate-limit и CSP
 │   ├── tecdoc.test.mjs          # Серверный тест TecDoc-прокси
@@ -70,8 +74,10 @@
 - `GOOGLE_CLIENT_ID` — OAuth Client ID приложения Google
 - `GOOGLE_CLIENT_SECRET` — OAuth Client Secret приложения Google
 - `AUTH_SESSION_SECRET` — секрет подписи сессионных токенов
-- `KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL` — URL Redis для сессий, профилей и rate-limit
+- `KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL` — URL Redis для сессий, профилей, заказов и rate-limit
 - `KV_REST_API_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` — токен доступа к Redis
+- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` — опциональные уведомления о новых заявках в Telegram магазину
+- `ORDER_WEBHOOK_URL` / `ORDER_WEBHOOK_SECRET` — опциональный HTTPS-webhook при поступлении заявки
 - `AKB_BASE_PATH` — опциональный base path для сборки на GitHub Pages (`/akb-auto/`)
 
 ## Команды

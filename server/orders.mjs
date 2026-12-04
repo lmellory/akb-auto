@@ -1,0 +1,350 @@
+import crypto from 'node:crypto';
+import { readVerifiedSessionAsync } from './auth.mjs';
+import { sanitizeOrderItems } from './profile.mjs';
+import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
+
+const ORDER_TTL_SECONDS = 60 * 60 * 24 * 90;
+
+function json(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...API_SECURITY_HEADERS,
+      ...extraHeaders,
+    },
+  });
+}
+
+function cleanText(value, maxLength) {
+  if (typeof value !== 'string') return '';
+  return value.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').trim().slice(0, maxLength);
+}
+
+function formatOrderId(timestamp) {
+  const d = new Date(timestamp);
+  const yy = String(d.getUTCFullYear()).slice(-2);
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  return `AKB-${yy}${mm}${dd}-${suffix}`;
+}
+
+function formatTelegramMessage(order) {
+  const lines = [
+    `Новая заявка ${order.id}`,
+    `Клиент: ${order.customerName}`,
+    `Телефон: ${order.customerPhone}`,
+    `Получение: ${order.deliveryMethod === 'delivery' ? 'Доставка ПМР' : 'Самовывоз (Тирасполь, ул. Котовского, 65)'}`,
+  ];
+  if (order.carLabel) {
+    lines.push(`Авто: ${order.carLabel}`);
+  }
+  if (order.comment) {
+    lines.push(`Комментарий: ${order.comment}`);
+  }
+  lines.push('', 'Позиции:');
+  order.items.forEach((item, idx) => {
+    const meta = [item.brand, item.article ? `арт. ${item.article}` : ''].filter(Boolean).join(', ');
+    lines.push(`${idx + 1}. ${item.name}${meta ? ` [${meta}]` : ''} — ${item.quantity} шт.`);
+  });
+  return lines.join('\n');
+}
+
+async function exceedsOrderRedisRateLimit({
+  ip,
+  bucket,
+  limit,
+  globalLimit,
+  windowSeconds,
+  kvUrl,
+  kvToken,
+  rateSalt,
+  fetchImpl,
+}) {
+  if (!kvUrl || !kvToken) return false;
+  const ipHash = crypto.createHash('sha256').update(`${rateSalt}:${ip}`).digest('hex').slice(0, 24);
+  const ipKey = `akb:rl:orders:${ipHash}:${bucket}`;
+  const globalKey = `akb:rl:orders:all:${bucket}`;
+  const ttl = String(windowSeconds + 15);
+  try {
+    const res = await fetchImpl(`${kvUrl}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kvToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', ipKey],
+        ['EXPIRE', ipKey, ttl],
+        ['INCR', globalKey],
+        ['EXPIRE', globalKey, ttl],
+      ]),
+      signal: AbortSignal.timeout(2500),
+    });
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    if (!Array.isArray(rows) || rows.length < 4) return false;
+    const ipCount = Number(rows[0]?.result || 0);
+    const glCount = Number(rows[2]?.result || 0);
+    return ipCount > limit || glCount > globalLimit;
+  } catch {
+    return false;
+  }
+}
+
+export function createOrdersService({
+  kvUrl = '',
+  kvToken = '',
+  clientSecret = '',
+  sessionSecret = '',
+  telegramBotToken = '',
+  telegramChatId = '',
+  webhookUrl = '',
+  webhookSecret = '',
+  rateSalt = 'orders',
+  fetchImpl = fetch,
+  now = Date.now,
+  limit = 10,
+  globalLimit = 120,
+  windowSeconds = 900,
+} = {}) {
+  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
+  const hasRedis = Boolean(cleanUrl && kvToken);
+  const hasTelegram = Boolean(telegramBotToken && telegramChatId);
+  const safeWebhookUrl =
+    typeof webhookUrl === 'string' && webhookUrl.startsWith('https://') ? webhookUrl : '';
+  const clients = new Map();
+  let globalWindow = 0;
+  let globalCount = 0;
+
+  return async function handleOrdersRequest(request, { ip = 'unknown' } = {}) {
+    if (request.method !== 'POST') {
+      return json({ error: 'Method not allowed' }, 405);
+    }
+
+    if (isCrossSiteRequest(request)) {
+      return json({ error: 'Cross-site request forbidden' }, 403);
+    }
+
+    if (!hasRedis && !hasTelegram && !safeWebhookUrl) {
+      return json(
+        {
+          error: 'Серверная отправка заявок не настроена. Свяжитесь с магазином по телефону.',
+          code: 'orders_not_configured',
+        },
+        503,
+      );
+    }
+
+    const stamp = now();
+    const bucket = Math.floor(stamp / (windowSeconds * 1000));
+    const client = clients.get(ip) || { bucket, count: 0 };
+    if (client.bucket !== bucket) {
+      client.bucket = bucket;
+      client.count = 0;
+    }
+    if (globalWindow !== bucket) {
+      globalWindow = bucket;
+      globalCount = 0;
+      clients.clear();
+    }
+    if (++client.count > limit || ++globalCount > globalLimit) {
+      return json(
+        { error: 'Слишком много заявок за короткое время. Повторите через несколько минут.' },
+        429,
+        { 'Retry-After': String(windowSeconds) },
+      );
+    }
+    clients.set(ip, client);
+    if (clients.size > 1000) {
+      clients.delete(clients.keys().next().value);
+    }
+
+    if (
+      await exceedsOrderRedisRateLimit({
+        ip,
+        bucket,
+        limit,
+        globalLimit,
+        windowSeconds,
+        kvUrl: cleanUrl,
+        kvToken,
+        rateSalt,
+        fetchImpl,
+      })
+    ) {
+      return json(
+        { error: 'Слишком много заявок за короткое время. Повторите через несколько минут.' },
+        429,
+        { 'Retry-After': String(windowSeconds) },
+      );
+    }
+
+    let parsed;
+    try {
+      const rawText = await request.text();
+      if (rawText.length > 65536) {
+        return json({ error: 'Payload too large' }, 413);
+      }
+      parsed = JSON.parse(rawText);
+    } catch {
+      return json({ error: 'Некорректный формат запроса.' }, 400);
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return json({ error: 'Некорректный формат запроса.' }, 400);
+    }
+
+    const customerName = cleanText(parsed.customerName, 100);
+    if (customerName.length < 2) {
+      return json({ error: 'Укажите ваше имя (минимум 2 символа).' }, 400);
+    }
+
+    const customerPhone = cleanText(parsed.customerPhone, 40);
+    const phoneDigits = customerPhone.replace(/\D/g, '');
+    if (phoneDigits.length < 6 || phoneDigits.length > 20) {
+      return json({ error: 'Укажите корректный номер телефона для обратной связи.' }, 400);
+    }
+
+    const items = sanitizeOrderItems(parsed.items, 50);
+    if (items.length === 0) {
+      return json({ error: 'Добавьте хотя бы одну позицию в заявку.' }, 400);
+    }
+
+    const deliveryMethod = parsed.deliveryMethod === 'delivery' ? 'delivery' : 'pickup';
+    const carLabel = cleanText(parsed.carLabel, 180);
+    const comment = cleanText(parsed.comment, 400);
+
+    const session =
+      hasRedis || clientSecret || sessionSecret
+        ? await readVerifiedSessionAsync(request, {
+            clientSecret,
+            sessionSecret,
+            kvUrl: cleanUrl,
+            kvToken,
+            fetchImpl,
+          })
+        : null;
+
+    const order = {
+      id: formatOrderId(stamp),
+      createdAt: stamp,
+      status: 'received',
+      deliveryMethod,
+      customerName,
+      customerPhone,
+      ...(carLabel ? { carLabel } : {}),
+      ...(comment ? { comment } : {}),
+      items,
+    };
+
+    const storedRecord = {
+      ...order,
+      ...(session?.sub ? { userSub: session.sub } : {}),
+      ...(session?.email ? { userEmail: session.email } : {}),
+    };
+
+    let persisted = false;
+    if (hasRedis) {
+      try {
+        const orderKey = `akb:order:${order.id}`;
+        const serialized = JSON.stringify(storedRecord);
+        const saveRes = await fetchImpl(`${cleanUrl}/pipeline`, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${kvToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify([
+            ['SET', orderKey, serialized, 'EX', String(ORDER_TTL_SECONDS)],
+            ['LPUSH', 'akb:orders:recent', serialized],
+            ['LTRIM', 'akb:orders:recent', '0', '199'],
+          ]),
+          signal: AbortSignal.timeout(5000),
+        });
+        if (saveRes.ok) {
+          persisted = true;
+        }
+      } catch {
+        persisted = false;
+      }
+    }
+
+    const deliveredChannels = [];
+
+    if (hasTelegram) {
+      try {
+        const tgRes = await fetchImpl(
+          `https://api.telegram.org/bot${encodeURIComponent(telegramBotToken)}/sendMessage`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: telegramChatId,
+              text: formatTelegramMessage(order),
+              disable_web_page_preview: true,
+            }),
+            signal: AbortSignal.timeout(5000),
+            redirect: 'error',
+          },
+        );
+        if (tgRes.ok) {
+          const tgJson = await tgRes.json().catch(() => null);
+          if (tgJson?.ok) deliveredChannels.push('telegram');
+        }
+      } catch {
+        // notification failure is tracked via deliveredChannels
+      }
+    }
+
+    if (safeWebhookUrl) {
+      try {
+        const whRes = await fetchImpl(safeWebhookUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(webhookSecret ? { 'X-AKB-Webhook-Secret': webhookSecret } : {}),
+          },
+          body: JSON.stringify({ event: 'order.created', order }),
+          signal: AbortSignal.timeout(5000),
+          redirect: 'error',
+        });
+        if (whRes.ok) {
+          deliveredChannels.push('webhook');
+        }
+      } catch {
+        // notification failure is tracked via deliveredChannels
+      }
+    }
+
+    const notificationDelivered = deliveredChannels.length > 0;
+    if (!persisted && !notificationDelivered) {
+      return json(
+        {
+          error: 'Не удалось зарегистрировать заявку на сервере. Пожалуйста, позвоните в магазин напрямую.',
+        },
+        502,
+      );
+    }
+
+    const responseOrder = {
+      ...order,
+      notificationDelivered,
+    };
+
+    return json(
+      {
+        ok: true,
+        order: responseOrder,
+        persisted,
+        notification: {
+          delivered: notificationDelivered,
+          channels: deliveredChannels,
+        },
+      },
+      201,
+    );
+  };
+}

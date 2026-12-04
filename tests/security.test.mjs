@@ -178,9 +178,14 @@ test('profile sanitizer strips arbitrary image URLs and invalid modelPath', asyn
   const store = new Map();
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(url);
-    if (parsed.pathname.startsWith('/set/')) {
-      store.set(decodeURIComponent(parsed.pathname.slice(5)), init.body);
-      return Response.json({ result: 'OK' });
+    if (parsed.pathname === '/' && init.method === 'POST') {
+      const cmd = JSON.parse(init.body || '[]');
+      if (cmd[0] === 'EVAL') {
+        const key = cmd[3];
+        if (store.has(key) && cmd[4] === '') return Response.json({ result: ['CONFLICT', store.get(key)] });
+        store.set(key, cmd[5]);
+        return Response.json({ result: ['OK', '1'] });
+      }
     }
     if (parsed.pathname.startsWith('/get/')) {
       return Response.json({ result: store.get(decodeURIComponent(parsed.pathname.slice(5))) ?? null });

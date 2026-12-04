@@ -98,6 +98,8 @@ export interface OrderHistoryItemSummary {
 export interface OrderHistoryEntry {
   id: string;
   createdAt: number;
+  status?: 'draft' | 'received';
+  notificationDelivered?: boolean;
   carLabel?: string;
   deliveryMethod: 'pickup' | 'delivery';
   customerName?: string;

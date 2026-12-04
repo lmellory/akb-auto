@@ -382,6 +382,7 @@ export default function App() {
           <CartPageView
             lines={hydratedCart}
             activeCar={store.garage[0] ?? null}
+            defaultCustomerName={auth.authUser?.name ?? ''}
             onUpdateQty={store.handleUpdateCartQty}
             onRemove={store.handleRemoveCartItem}
             onClearCart={store.clearCart}
@@ -405,6 +406,10 @@ export default function App() {
             loading={auth.authLoading}
             configured={auth.authConfigured}
             cloudSyncEnabled={store.cloudSyncEnabled}
+            syncStatus={store.syncStatus}
+            syncError={store.syncError}
+            onRetrySync={store.retryCloudSync}
+            onAcceptCloudProfile={store.resolveConflictUseCloud}
             authError={auth.authError}
             garage={store.garage}
             cars={dataset.cars}
@@ -431,6 +436,7 @@ export default function App() {
         open={cartDrawerOpen}
         lines={hydratedCart}
         activeCar={store.garage[0] ?? null}
+        defaultCustomerName={auth.authUser?.name ?? ''}
         onUpdateQty={store.handleUpdateCartQty}
         onRemove={store.handleRemoveCartItem}
         onClearCart={store.clearCart}
