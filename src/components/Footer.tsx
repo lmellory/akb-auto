@@ -117,7 +117,6 @@ export function Footer({ onNavigate }: FooterProps) {
           </div>
         </div>
 
-        <div className="pb-6 text-sm text-slate-400"><strong className="text-white">AKB на главном экране</strong><p className="mt-2">iPhone: Safari → «Поделиться» → «На экран Домой». Android: меню браузера → «Установить приложение». После первой загрузки каталог магазина и гараж доступны без интернета. Онлайн-подбор TecDoc требует подключения.</p></div>
         <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-slate-500">
           <p>AKB · Автозапчасти, масла и аккумуляторы · Тирасполь</p>
           <a

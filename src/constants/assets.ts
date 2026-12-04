@@ -18,11 +18,11 @@ export const STORE_INFO = {
   scheduleSaturday: 'Сб 08:00–16:00',
   scheduleShort: 'Пн–Пт 08:00–18:00 · Сб 08:00–16:00',
   scheduleSunday: 'Вс — выходной',
-  coords: { lat: 46.8403, lng: 29.6295 },
-  googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=46.8403,29.6295',
-  yandexMapsUrl: 'https://yandex.ru/maps/?pt=29.6295,46.8403&z=16&l=map',
+  coords: { lat: 46.84172, lng: 29.61901 },
+  googleMapsUrl: 'https://www.google.com/maps/search/?api=1&query=46.84172,29.61901',
+  yandexMapsUrl: 'https://yandex.ru/maps/?pt=29.61901,46.84172&z=17&l=map',
   osmEmbedUrl:
-    'https://www.openstreetmap.org/export/embed.html?bbox=29.6205%2C46.8365%2C29.6385%2C46.8442&layer=mapnik&marker=46.8403%2C29.6295',
+    'https://www.openstreetmap.org/export/embed.html?bbox=29.6140%2C46.8390%2C29.6240%2C46.8445&layer=mapnik&marker=46.84172%2C29.61901',
 } as const;
 
 export interface PartnerBrand {
