@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Check,
-  CheckCircle2,
   Copy,
   Minus,
   Phone,
@@ -65,8 +64,18 @@ function CartOrderFlow({
   };
 
   const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();setFormError('');
-    const text=[formatOrderListForMessenger(lines,activeCar),'',customerName.trim()?`Имя: ${customerName.trim()}`:'',customerPhone.trim()?`Телефон: ${customerPhone.trim()}`:'',`Получение: ${deliveryMethod==='pickup'?'Самовывоз':'Доставка'}`,comment.trim()?`Комментарий: ${comment.trim()}`:''].filter(Boolean).join('\n');
+    e.preventDefault();
+    setFormError('');
+    const text = [
+      formatOrderListForMessenger(lines, activeCar),
+      '',
+      customerName.trim() ? `Имя: ${customerName.trim()}` : '',
+      customerPhone.trim() ? `Телефон: ${customerPhone.trim()}` : '',
+      `Получение: ${deliveryMethod === 'pickup' ? 'Самовывоз' : 'Доставка'}`,
+      comment.trim() ? `Комментарий: ${comment.trim()}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n');
     setDraft(text);
     onSaveOrder?.({
       id: `AKB-${Date.now().toString(36).toUpperCase()}`,
@@ -91,10 +100,15 @@ function CartOrderFlow({
       })),
     });
   };
-  const downloadDraft=()=>{
-    const text=draft||formatOrderListForMessenger(lines,activeCar);
-    const url=URL.createObjectURL(new Blob(['\uFEFF'+text],{type:'text/plain;charset=utf-8'}));
-    const a=document.createElement('a');a.href=url;a.download='AKB-список-деталей.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+  const downloadDraft = () => {
+    const text = draft || formatOrderListForMessenger(lines, activeCar);
+    const url = URL.createObjectURL(new Blob([`\uFEFF${text}`], { type: 'text/plain;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'AKB-список-деталей.txt';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   if (lines.length === 0) {
@@ -257,9 +271,18 @@ function CartOrderFlow({
           <h3 className="text-base font-semibold text-[#111318]">
             Подготовить список деталей
           </h3>
-          <span className="text-xs font-mono-num text-slate-500">
-            {totalUnits} шт.
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-mono-num text-slate-500">
+              {totalUnits} шт.
+            </span>
+            <button
+              type="button"
+              onClick={onClearCart}
+              className="text-xs font-medium text-slate-400 hover:text-[#D51D3B] transition-colors cursor-pointer"
+            >
+              Очистить
+            </button>
+          </div>
         </div>
 
         <p className="text-sm text-slate-600">Список остаётся на этом устройстве. Скачайте его и согласуйте цену и наличие с магазином по телефону. Отправка заявок через сайт пока не подключена.</p>
@@ -362,7 +385,26 @@ function CartOrderFlow({
           Подготовить черновик
         </button>
 
-        {draft && <div className="space-y-3"><p role="status" className="text-sm font-semibold">Черновик готов. Магазину он не отправлен.</p><label className="sr-only" htmlFor={compact?'drawer-draft':'cart-draft'}>Черновик списка</label><textarea id={compact?'drawer-draft':'cart-draft'} className="w-full border rounded-lg p-3 text-sm" rows={8} readOnly value={draft}/><button type="button" className="akb-button w-full" onClick={downloadDraft}>Скачать список</button></div>}
+        {draft && (
+        <div className="space-y-3">
+          <p role="status" className="text-sm font-semibold">
+            Черновик готов. Магазину он не отправлен.
+          </p>
+          <label className="sr-only" htmlFor={compact ? 'drawer-draft' : 'cart-draft'}>
+            Черновик списка
+          </label>
+          <textarea
+            id={compact ? 'drawer-draft' : 'cart-draft'}
+            className="w-full border rounded-lg p-3 text-sm"
+            rows={8}
+            readOnly
+            value={draft}
+          />
+          <button type="button" className="akb-button w-full" onClick={downloadDraft}>
+            Скачать список
+          </button>
+        </div>
+      )}
         <div className="pt-2 flex items-center justify-between text-xs text-slate-500">
           <span>Или позвоните напрямую:</span>
           <a
@@ -400,16 +442,35 @@ interface CartDrawerProps extends Omit<CartContentProps, 'compact'> {
 
 export function CartDrawer({ open, onCloseDrawer, ...rest }: CartDrawerProps) {
   const dialog = useRef<HTMLDialogElement>(null);
-  useEffect(()=>{
-    const el=dialog.current;if(!el)return;
-    if(open&&!el.open)el.showModal();else if(!open&&el.open)el.close();
-    if(!open)return;
-    const prior=document.body.style.overflow;document.body.style.overflow='hidden';
-    return ()=>{document.body.style.overflow=prior;if(el.open)el.close();};
-  },[open]);
+
+  useEffect(() => {
+    const el = dialog.current;
+    if (!el) return;
+    if (open && !el.open) {
+      el.showModal();
+    } else if (!open && el.open) {
+      el.close();
+    }
+    if (!open) return;
+
+    const prior = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prior;
+      if (el.open) el.close();
+    };
+  }, [open]);
 
   return (
-    <dialog ref={dialog} onCancel={()=>onCloseDrawer?.()} onClose={()=>{if(open)onCloseDrawer?.()}} className="akb-drawer" aria-label="Список заказа">
+    <dialog
+      ref={dialog}
+      onCancel={() => onCloseDrawer?.()}
+      onClose={() => {
+        if (open) onCloseDrawer?.();
+      }}
+      className="akb-drawer"
+      aria-label="Список заказа"
+    >
       <div
         className="fixed inset-0 bg-[#111318]/50 backdrop-blur-[2px]"
         onClick={onCloseDrawer}

@@ -1,30 +1,84 @@
-# AKB — сайт магазина
+# AKB-AVTO — Магазин аккумуляторов, техжидкостей и запчастей
 
-React + TypeScript + Vite. Актуальный интерфейс находится в `src/`, каталог и фотографии — в `public/akb/`, двигатели — в `public/assets/vehicles/`.
+Веб-приложение (PWA + SPA) для подбора и заказа аккумуляторов, моторных масел, антифризов и запчастей для автосервиса и магазина **AKB-AVTO** (г. Тирасполь, ул. Котовского, 65).
 
-## Запуск
+## Стек
 
-Node.js 22.12 или новее: `corepack pnpm install --frozen-lockfile`, затем `pnpm dev`. Проверки: `pnpm typecheck`, `pnpm test`, `pnpm build`. Просмотр сборки: `pnpm preview`. Vercel использует `vercel.json`.
+- **Frontend:** React, TypeScript (`strict: true`, `noUnusedLocals: true`, `noUnusedParameters: true`), Vite, Tailwind CSS
+- **Backend / Serverless API:** Vercel Functions (`api/`) + модульная серверная логика (`server/*.mjs`)
+- **Хранилище и сессии:** Google OAuth 2.0, подписанные сессии с отзывом (`jti`), Upstash / Vercel KV Redis
+- **Интеграции:** TecDoc V2 API (прокси с серверным rate-limit через Redis), PWA Service Worker
 
-## Что работает
+## Архитектура проекта
 
-Каталог 573 позиций, 300 проверенных фото, фильтры в URL, карточки, локальный список деталей с восстановлением, гараж и выбор двигателя. PWA устанавливается через браузер; сборка автоматически создаёт service worker для React, каталога и локальных шрифтов. Изображения и модификации кэшируются после просмотра.
+```text
+.
+├── api/                         # Тонкие Vercel Serverless entrypoint'ы
+│   ├── auth/google.js           # OAuth авторизация, сессия и logout
+│   ├── profile.js               # Синхронизация профиля пользователя
+│   └── tecdoc.js                # Прокси запросов к TecDoc API
+│
+├── server/                      # Серверная бизнес-логика и безопасность
+│   ├── auth.mjs                 # OAuth 2.0, cookie/JWT, Redis-отзыв jti и rate-limit
+│   ├── profile.mjs              # Валидация и хранение корзины, гаража и заказов в Redis
+│   ├── security.mjs             # Заголовки безопасности, origin-проверки, CSP helpers
+│   └── tecdoc.mjs               # Клиент TecDoc V2 и Redis-лимитер запросов
+│
+├── src/                         # Клиентское приложение
+│   ├── App.tsx                  # Корневой роутинг и композиция представлений
+│   ├── main.tsx                 # Точка входа React и регистрация SW
+│   ├── index.css                # Базовые стили и дизайн-токены
+│   ├── hooks/
+│   │   ├── useAuthSession.ts    # Состояние авторизации Google, URL cleanup, logout
+│   │   └── useProfileStore.ts   # Корзина, гараж, заказы, localStorage и Redis-синк
+│   ├── utils/
+│   │   ├── routing.ts           # Hash/path парсинг маршрутов и фильтров каталога
+│   │   ├── catalogFilter.ts     # Фильтрация, сортировка и подбор по параметрам
+│   │   ├── productParser.ts     # Парсинг характеристик и брендов товаров
+│   │   ├── tecdoc.ts            # Клиентские запросы и маппинг моделей TecDoc
+│   │   ├── assetUrl.ts          # Базовые URL ассетов (Vercel / GitHub Pages)
+│   │   └── *.test.ts            # Unit-тесты утилит (catalog, routing, tecdoc)
+│   ├── components/              # UI-компоненты страниц и модальных окон
+│   ├── constants/
+│   │   └── assets.ts            # Маппинг локальных изображений магазина и категорий
+│   └── types/
+│       └── akb.ts               # Общие TypeScript-типы каталога, профиля и маршрутов
+│
+├── tests/                       # Интеграционные и контрактовые тесты
+│   ├── domain.test.cjs          # Проверка домена и метаданных
+│   ├── profile.test.mjs         # Проверка изоляции и валидации профиля
+│   ├── pwa.test.cjs             # Проверка PWA-манифеста, SW и legacy-ассетов
+│   ├── security.test.mjs        # Проверка auth, origin, CSRF, rate-limit и CSP
+│   ├── tecdoc.test.mjs          # Серверный тест TecDoc-прокси
+│   ├── vehicles.test.cjs        # Проверка базы автомобилей
+│   └── test_product_photos.py   # Тесты скрипта импорта фото
+│
+├── tools/                       # Утилиты сборки и обработки данных
+│   ├── build-pwa.mjs            # Генерация sw.js и очистка legacy-заглушек на root-сборке
+│   ├── dev-tecdoc.mjs           # Локальный dev-прокси для TecDoc
+│   └── *.py                     # Скрипты импорта автомобилей, фото и верификации данных
+│
+├── public/                      # Статика, иконки, manifest.json и legacy-ассеты
+└── vercel.json                  # Маршрутизация SPA/API и security headers для Vercel
+```
 
-## Подключения
+## Переменные окружения
 
-Список деталей — локальный черновик: сайт его не отправляет, оплату не принимает и товар не резервирует. Кнопка подготовки черновика не создаёт заказ и не очищает список. Для заказа позвоните в магазин.
+Для локальной API-разработки и деплоя на Vercel:
 
-Вход по Google/WebSMS, сервер заказов и синхронизация учёта не подключены. Для них нужны данные поставщиков сервисов и учётной системы магазина. Выбор автомобиля не подтверждает применимость деталей: необходим лицензированный каталог совместимости.
+- `TECDOC_API_KEY` — ключ API TecDoc V2 (хранится только на сервере)
+- `GOOGLE_CLIENT_ID` — OAuth Client ID приложения Google
+- `GOOGLE_CLIENT_SECRET` — OAuth Client Secret приложения Google
+- `AUTH_SESSION_SECRET` — секрет подписи сессионных токенов
+- `KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL` — URL Redis для сессий, профилей и rate-limit
+- `KV_REST_API_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` — токен доступа к Redis
+- `AKB_BASE_PATH` — опциональный base path для сборки на GitHub Pages (`/akb-auto/`)
 
-Старая версия HTML/JS сохранена в public для истории и входных страниц. Её Python-сборщик не используется для React-релиза. Источники фото и реестр утверждения — в content/.
+## Команды
 
-GitHub Pages: AKB_BASE_PATH=/akb-auto/ (workflow). Vercel: AKB_BASE_PATH=/ (default). Catalog, media, vehicle variants and PWA share the same deployment base.
-
-## TecDoc API V2
-The online catalog at /#/tecdoc uses GET /api/tecdoc. Set TECDOC_API_KEY as a sensitive production environment variable in Vercel (no VITE_ prefix). The provider must allow the Vercel server egress IPs or dynamic IP mode. The current provider trial expires 2026-12-10; renew access before then. API credentials are never bundled into the frontend or returned by the proxy.
-
-Local API: set TECDOC_API_KEY in the shell and run npm run dev:api, then npm run dev. On this workstation the local helper can also read ../../tmp/tecdoc-key.txt; that file must stay outside the repository. Vite dev and preview proxy /api/tecdoc to loopback port 8770. The helper binds only 127.0.0.1. GitHub Pages cannot run server functions and offers a link to the Vercel online catalog.
-
-Features: PC/CV/motorcycle vehicle selection, year/model/engine, category hierarchy, paginated parts, two-stage article/brand search, real provider photos, criteria, OEM, applicability and analogs. Missing provider photos are labelled honestly. Store stock/prices and purchase orders are separate; catalog data does not reserve inventory or confirm fitment without VIN/production-date checks.
-
-Public catalog responses are cached for 10 minutes in bounded process memory and CDN. Rate limiting is per warm function instance (not a distributed quota guarantee); provider account limits remain authoritative. Upstream calls time out after 15 seconds. API routes are excluded from PWA caching and the SPA rewrite.
+```bash
+pnpm install --frozen-lockfile
+npm run typecheck   # Проверка TypeScript в строгом режиме (tsc --noEmit)
+npm test            # Unit-тесты и тесты безопасности / PWA / профиля / TecDoc
+npm run build       # Production-сборка Vite + генерация Service Worker (tools/build-pwa.mjs)
+```
