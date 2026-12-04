@@ -1,3 +1,4 @@
+import { orderCommand } from './helpers/orderRedis.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createOrdersService } from '../server/orders.mjs';
@@ -39,6 +40,9 @@ test('validates fields, persists in Redis, and sends Telegram and webhook notifi
 
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(url);
+    if (parsed.origin === 'https://redis.upstash.io' && parsed.pathname === '/' && init.body) {
+      const reply = orderCommand(JSON.parse(init.body)); if (reply) return reply;
+    }
     if (parsed.origin === 'https://redis.upstash.io' && parsed.pathname === '/pipeline') {
       const commands = JSON.parse(init.body);
       pipelineCalls.push(commands);
@@ -115,7 +119,7 @@ test('validates fields, persists in Redis, and sends Telegram and webhook notifi
   const okData = await okRes.json();
   assert.equal(okData.ok, true);
   assert.equal(okData.persisted, true);
-  assert.match(okData.order.id, /^AKB-\d{6}-[A-F0-9]{4}$/);
+  assert.match(okData.order.id, /^AKB-\d{6}-[A-F0-9]{12}$/);
   assert.equal(okData.order.status, 'received');
   assert.equal(okData.order.items[0].imageSrc, null);
   assert.equal(okData.notification.delivered, true);
@@ -127,12 +131,15 @@ test('validates fields, persists in Redis, and sends Telegram and webhook notifi
   assert.match(telegramCalls[0].body.text, /0092S5/);
   assert.equal(webhookCalls.length, 1);
   assert.equal(webhookCalls[0].secret, 'wh-secret');
-  assert.equal(pipelineCalls.length, 3);
+  assert.equal(pipelineCalls.length, 2);
 });
 
 test('keeps order persisted when Telegram fails and enforces rate limit', async () => {
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(url);
+    if (parsed.origin === 'https://redis.upstash.io' && parsed.pathname === '/' && init.body) {
+      const reply = orderCommand(JSON.parse(init.body)); if (reply) return reply;
+    }
     if (parsed.origin === 'https://redis.upstash.io' && parsed.pathname === '/pipeline') {
       const cmd = JSON.parse(init.body);
       if (cmd[0]?.[0] === 'INCR') {
@@ -198,6 +205,9 @@ test('routes order notifications only to active shift sellers plus opted-in chie
 
   const fetchMock = async (url, init = {}) => {
     const parsed = new URL(url);
+    if (parsed.origin === 'https://redis.upstash.io' && parsed.pathname === '/' && init.body) {
+      const reply = orderCommand(JSON.parse(init.body)); if (reply) return reply;
+    }
     if (parsed.origin === 'https://redis.upstash.io') {
       if (parsed.pathname === '/get/akb%3Atg%3Astaff') {
         return Response.json({ result: staffSnapshot });

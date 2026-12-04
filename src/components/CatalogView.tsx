@@ -197,7 +197,7 @@ export function CatalogView({
       </div>
 
       {/* Mobile horizontal category switcher */}
-      <div className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-2">
+      <div className="category-strip lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-2 pr-8">
         <button
           type="button"
           onClick={() => onSelectCategory('')}
@@ -358,12 +358,14 @@ export function CatalogView({
         </aside>
 
         {/* Main catalog region */}
-        <section aria-label="Товары каталога" className="lg:col-span-9 space-y-5">
+        <section aria-label="Товары каталога" className="lg:col-span-9 min-w-0 space-y-4">
           {isBatteries && (
             <BatteryWizard filters={filters} onApply={onUpdateFilters} />
           )}
 
-          {/* Technical Filter Panel — no duplicate search bar! */}
+          {/* Filters stay accessible without pushing products off the first screen. */}
+          <details className="bg-white rounded-xl border border-slate-200/85">
+            <summary className="px-4 py-3 text-sm font-semibold cursor-pointer">Фильтры и сортировка{hasActiveTechnicalFilters ? ' · применены' : ''}</summary>
           <div className="bg-white rounded-xl border border-slate-200/85 p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -611,6 +613,8 @@ export function CatalogView({
             </div>
           </div>
 
+          </details>
+
           {garage.length > 0 && (
             <div className="lg:hidden bg-white rounded-xl border border-slate-200/85 p-3.5 space-y-2">
               <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -771,7 +775,7 @@ export function CatalogView({
           {queryResult.pages > 1 && (
             <nav
               aria-label="Страницы каталога"
-              className="flex items-center justify-between gap-4 pt-4 border-t border-slate-200/80"
+              className="flex flex-wrap items-center justify-between gap-4 pt-4 border-t border-slate-200/80"
             >
               <button
                 type="button"

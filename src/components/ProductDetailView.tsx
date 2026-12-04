@@ -83,7 +83,6 @@ export function ProductDetailView({
     if (o.volumeL !== null) specs.push({ label: 'Объём', value: `${o.volumeL} л` });
   }
 
-  specs.push({ label: 'Наименование в прайсе', value: product.name });
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 space-y-14">

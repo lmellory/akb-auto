@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { CREATE_ORDER_LUA } from './orderStorage.mjs';
 import { readVerifiedSessionAsync } from './auth.mjs';
 import { sanitizeOrderItems } from './profile.mjs';
 import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
@@ -29,7 +30,7 @@ function formatOrderId(timestamp) {
   const yy = String(d.getUTCFullYear()).slice(-2);
   const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(d.getUTCDate()).padStart(2, '0');
-  const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
+  const suffix = crypto.randomBytes(6).toString('hex').toUpperCase();
   return `AKB-${yy}${mm}${dd}-${suffix}`;
 }
 
@@ -241,30 +242,39 @@ export function createOrdersService({
       ...(session?.email ? { userEmail: session.email } : {}),
     };
 
+    // Require durable storage before notifying or acknowledging the customer.
+    if (!hasRedis) return json({ error: 'Хранилище заявок временно недоступно.' }, 503);
+    const suppliedKey = request.headers.get('idempotency-key');
+    if (suppliedKey && !/^[a-zA-Z0-9_-]{16,128}$/.test(suppliedKey)) {
+      return json({ error: 'Некорректный ключ отправки.' }, 400);
+    }
+    const fingerprint = crypto.createHash('sha256').update(JSON.stringify({
+      customerName, customerPhone, deliveryMethod, carLabel, comment, items, owner: session?.sub || null,
+    })).digest('hex');
+    const requestKey = crypto.createHash('sha256').update(suppliedKey || crypto.randomUUID()).digest('hex');
     let persisted = false;
-    if (hasRedis) {
-      try {
-        const orderKey = `akb:order:${order.id}`;
-        const serialized = JSON.stringify(storedRecord);
-        const saveRes = await fetchImpl(`${cleanUrl}/pipeline`, {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${cleanKvToken}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify([
-            ['SET', orderKey, serialized, 'EX', String(ORDER_TTL_SECONDS)],
-            ['LPUSH', 'akb:orders:recent', serialized],
-            ['LTRIM', 'akb:orders:recent', '0', '199'],
-          ]),
-          signal: AbortSignal.timeout(5000),
-        });
-        if (saveRes.ok) {
-          persisted = true;
-        }
-      } catch {
-        persisted = false;
+    try {
+      const saveRes = await fetchImpl(cleanUrl, {
+        method: 'POST', headers: { Authorization: `Bearer ${cleanKvToken}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(['EVAL', CREATE_ORDER_LUA, '3', `akb:order:${order.id}`,
+          'akb:orders:recent', `akb:order-request:${requestKey}`, JSON.stringify(storedRecord), fingerprint,
+          String(ORDER_TTL_SECONDS), order.id]),
+        signal: AbortSignal.timeout(5000),
+      });
+      const result = saveRes.ok ? await saveRes.json().catch(() => null) : null;
+      const tag = result?.result?.[0];
+      if (tag === 'CONFLICT') return json({ error: 'Этот ключ уже использован для другой заявки.' }, 409);
+      if (tag === 'EXISTING') {
+        const saved = JSON.parse(result.result[1]);
+        if (!saved?.id || !Array.isArray(saved.items)) throw new Error('Invalid stored order');
+        const { userSub: _sub, userEmail: _email, ...publicOrder } = saved;
+        return json({ ok: true, order: publicOrder, persisted: true, replayed: true,
+          notification: { delivered: false, channels: [], status: 'not_verified' } }, 201);
       }
+      if (tag !== 'CREATED') throw new Error('Storage write failed');
+      persisted = true;
+    } catch {
+      return json({ error: 'Не удалось сохранить заявку. Повторите отправку — дубликат не будет создан.' }, 502);
     }
 
     const deliveredChannels = [];

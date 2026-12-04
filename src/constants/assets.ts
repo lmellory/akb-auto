@@ -38,7 +38,7 @@ export const PARTNER_BRANDS: PartnerBrand[] = [
     slug: 'bosch',
     name: 'BOSCH',
     logo: assetUrl('akb/partners/bosch.png'),
-    heightClass: 'h-12 sm:h-14 scale-[1.85]',
+    heightClass: 'h-9 sm:h-10',
   },
   {
     slug: 'blueprint',

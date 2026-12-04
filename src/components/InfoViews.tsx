@@ -11,7 +11,7 @@ import {
   Truck,
 } from 'lucide-react';
 import type { PageArticle } from '../types/akb';
-import { GENERATED_IMAGES, STORE_INFO } from '../constants/assets';
+import { STORE_INFO } from '../constants/assets';
 
 export function DeliveryView({ onNavigate }: { onNavigate: (path: string) => void }) {
   return (
@@ -166,7 +166,7 @@ export function ContactsView() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200/85 overflow-hidden min-h-[340px]">
+        <div className="lg:col-span-7 relative z-0 isolate bg-white rounded-2xl border border-slate-200/85 overflow-hidden min-h-[340px]">
           <iframe
             title="Карта магазина AKB — Тирасполь, ул. Котовского, 65"
             src={STORE_INFO.osmEmbedUrl}
@@ -176,19 +176,10 @@ export function ContactsView() {
         </div>
       </div>
 
-      {/* Store illustration is explicitly marked, not presented as a real facade. */}
-      <div className="rounded-2xl overflow-hidden border border-slate-200/85 bg-white grid grid-cols-1 md:grid-cols-12 items-center">
-        <div className="md:col-span-7 aspect-[16/9] bg-slate-100 overflow-hidden">
-          <img
-            src={GENERATED_IMAGES.storeFacade}
-            alt="Иллюстрация магазина автозапчастей"
-            referrerPolicy="no-referrer"
-            className="w-full h-full object-cover"
-          />
-        </div>
-        <div className="md:col-span-5 p-6 sm:p-8 space-y-3">
+      <div className="rounded-2xl overflow-hidden border border-slate-200/85 bg-white p-6 sm:p-8">
+        <div className="max-w-3xl space-y-3">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Магазин в Тирасполе · изображение — иллюстрация
+            Помощь с подбором · Котовского, 65
           </p>
           <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#111318]">
             Подбор на месте и проверка совместимости

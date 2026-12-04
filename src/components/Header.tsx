@@ -102,7 +102,7 @@ export function Header({
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-200/80">
+      <header className="sticky top-0 z-40 isolate bg-white/95 backdrop-blur-md border-b border-slate-200/80">
         {/* Ultra-slim utility info bar — desktop only so mobile stays compact (<15% height) */}
         <div className="hidden md:block bg-[#F6F7F9] text-slate-600 text-xs border-b border-slate-200/70">
           <div className="max-w-[1280px] mx-auto px-6 h-8 flex items-center justify-between gap-6">
@@ -246,7 +246,7 @@ export function Header({
           <form
             onSubmit={handleSubmit}
             role="search"
-            className="hidden md:flex flex-1 max-w-md lg:max-w-lg items-center relative"
+            className="hidden md:flex flex-1 min-w-[190px] max-w-md lg:max-w-lg items-center relative"
           >
             <Search
               className="w-4 h-4 text-slate-400 absolute left-3.5 pointer-events-none"
@@ -260,7 +260,7 @@ export function Header({
               type="search"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Поиск по артикулу или бренду"
+              placeholder="Артикул или бренд"
               className="w-full h-10 pl-10 pr-24 rounded-lg bg-[#F4F5F7] border border-slate-200/90 text-sm text-[#111318] placeholder:text-slate-400 focus:bg-white focus:border-[#111318] focus:outline-none transition-colors leading-normal"
             />
             {inputValue && (

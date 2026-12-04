@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme {
-  --font-display: "Barlow Condensed", system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-display: "AKB Display", system-ui, sans-serif;
+  --font-sans: "AKB Body", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, monospace;
   --color-brand-red: #D51D3B;
   --color-brand-red-dark: #B31630;
   --color-ink: #111318;
@@ -44,8 +44,8 @@
 }
 
 
-:root{scrollbar-color:#aab3bd #f6f7f9;scrollbar-width:auto;scrollbar-gutter:stable}
-*::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-thumb{background:#aab3bd;border:2px solid #f6f7f9;border-radius:10px}*::-webkit-scrollbar-track{background:#f6f7f9}
+:root{scrollbar-color:#aab3bd #f6f7f9;scrollbar-width:thin;scrollbar-gutter:stable}
+*::-webkit-scrollbar{width:6px;height:6px}*::-webkit-scrollbar-thumb{background:#aab3bd;border:2px solid #f6f7f9;border-radius:10px}*::-webkit-scrollbar-track{background:#f6f7f9}
 :focus-visible{outline:3px solid #D51D3B;outline-offset:3px}
 .akb-button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 18px;border-radius:8px;background:#D51D3B;color:white;font-weight:600;cursor:pointer}
 .akb-button:hover{background:#B31630}
@@ -59,4 +59,4 @@ textarea{resize:vertical}
 @font-face{font-family:AKB Body;src:url('/assets/roboto-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
 @font-face{font-family:AKB Display;src:url('/assets/roboto-condensed-cyrillic-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0400-052F,U+2DE0-2DFF,U+A640-A69F}
 @font-face{font-family:AKB Display;src:url('/assets/roboto-condensed-latin-wght-normal.woff2') format('woff2');font-weight:100 900;font-display:swap}
-@theme{--font-display:'AKB Display',system-ui,sans-serif;--font-sans:'AKB Body',system-ui,sans-serif;--font-mono:ui-monospace,monospace}
+.category-strip { mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }

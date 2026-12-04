@@ -112,7 +112,7 @@ export function HomeView({
               <div className="rounded-2xl bg-[#F4F5F7] border border-slate-200/85 overflow-hidden">
                 <div className="aspect-[4/3] bg-[#F4F5F7] overflow-hidden">
                   <img
-                    src={GENERATED_IMAGES.catBattery}
+                    src={GENERATED_IMAGES.heroBattery}
                     alt="Автомобильный аккумулятор 12V в каталоге AKB"
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-cover object-center"
@@ -416,7 +416,7 @@ export function HomeView({
           </div>
 
           {/* Real interactive OpenStreetMap embed instead of abstract 3-box schematic */}
-          <div className="lg:col-span-7 min-h-[320px] lg:min-h-full relative bg-[#EAECEF] border-t lg:border-t-0 lg:border-l border-slate-200/80">
+          <div className="lg:col-span-7 min-h-[320px] lg:min-h-full relative z-0 isolate overflow-hidden bg-[#EAECEF] border-t lg:border-t-0 lg:border-l border-slate-200/80">
             <iframe
               title="Карта проезда — AKB, Тирасполь, ул. Котовского, 65"
               src={STORE_INFO.osmEmbedUrl}

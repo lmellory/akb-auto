@@ -15,6 +15,7 @@ import { useProfileStore } from './hooks/useProfileStore';
 import type { CartItem, CatalogDataset, CatalogFilters, EnrichedProduct } from './types/akb';
 import { assetUrl } from './utils/assetUrl';
 import { filterCatalogProducts } from './utils/catalogFilter';
+import { selectRelatedProducts } from './utils/relatedProducts';
 import { enrichProduct } from './utils/productParser';
 import {
   catalogPath,
@@ -261,15 +262,7 @@ export default function App() {
 
   const relatedProducts = useMemo(() => {
     if (!activeProduct) return [];
-    const cat = activeProduct.categories[0];
-    return enrichedProducts
-      .filter(
-        (p) =>
-          p.id !== activeProduct.id &&
-          (!cat || p.categories.includes(cat)) &&
-          Boolean(p.imageSrc),
-      )
-      .slice(0, 4);
+    return selectRelatedProducts(activeProduct, enrichedProducts);
   }, [activeProduct, enrichedProducts]);
 
   return (
@@ -300,7 +293,7 @@ export default function App() {
         onSelectActiveCar={store.handleSelectActiveCar}
       />
 
-      <main id="main-content" tabIndex={-1} className="flex-1">
+      <main id="main-content" tabIndex={-1} className="flex-1 min-w-0 relative isolate">
         {loadError ? (
           <div className="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
             <h1 className="font-display text-3xl font-bold text-[#111318]">

@@ -1,3 +1,4 @@
+import { orderCommand } from './helpers/orderRedis.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTelegramWebhookService } from '../server/telegram.mjs';
@@ -30,6 +31,8 @@ function createTelegramRedisMock(store = new Map(), tgOutbox = []) {
       }
       if (parsed.pathname === '/' && init.method === 'POST') {
         const cmd = JSON.parse(init.body || '[]');
+        const orderReply = orderCommand(cmd, store);
+        if (orderReply) return orderReply;
         if (cmd[0] === 'EVAL') {
           const key = cmd[3];
           const expVer = Number(cmd[4]);

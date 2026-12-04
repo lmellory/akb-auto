@@ -36,6 +36,7 @@ interface CartContentProps {
 interface SubmittedReceipt {
   order: OrderHistoryEntry;
   notificationDelivered: boolean;
+  replayed?: boolean;
   channels: string[];
   summaryText: string;
 }
@@ -53,6 +54,8 @@ function CartOrderFlow({
   onCloseDrawer,
 }: CartContentProps) {
   const [copied, setCopied] = useState(false);
+  const sendingRef = useRef(false);
+  const submissionRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const [customerName, setCustomerName] = useState(defaultCustomerName);
   const [customerPhone, setCustomerPhone] = useState('');
   const [deliveryMethod, setDeliveryMethod] = useState<'pickup' | 'delivery'>('pickup');
@@ -153,6 +156,7 @@ function CartOrderFlow({
 
   const handleSubmitOrder = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sendingRef.current) return;
     setFormError('');
 
     const cleanName = customerName.trim();
@@ -180,22 +184,25 @@ function CartOrderFlow({
         : undefined,
     }));
 
+    sendingRef.current = true;
     setSubmitting(true);
     const summaryText = buildSummaryText();
 
     try {
+      const body = JSON.stringify({ customerName: cleanName, customerPhone: cleanPhone,
+        deliveryMethod, carLabel, comment: comment.trim(), items: orderItems });
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body));
+      const fingerprint = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+      let attempt = submissionRef.current;
+      try { attempt = attempt || JSON.parse(sessionStorage.getItem('akb_pending_order_v1') || 'null'); } catch { /* storage unavailable */ }
+      if (!attempt || attempt.fingerprint !== fingerprint || !/^[a-f0-9-]{36}$/.test(attempt.key)) {
+        attempt = { fingerprint, key: crypto.randomUUID() };
+      }
+      submissionRef.current = attempt;
+      try { sessionStorage.setItem('akb_pending_order_v1', JSON.stringify(attempt)); } catch { /* retain in memory */ }
       const res = await fetch('/api/orders', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          customerName: cleanName,
-          customerPhone: cleanPhone,
-          deliveryMethod,
-          carLabel,
-          comment: comment.trim(),
-          items: orderItems,
-        }),
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': attempt.key }, body,
       });
 
       const payload = await res.json().catch(() => null);
@@ -214,10 +221,13 @@ function CartOrderFlow({
         notificationDelivered: Boolean(payload.notification?.delivered),
       };
 
+      try { sessionStorage.removeItem('akb_pending_order_v1'); } catch { /* storage unavailable */ }
+      submissionRef.current = null;
       onSaveOrder?.(receivedOrder, true);
       setDraft('');
       setReceipt({
         order: receivedOrder,
+        replayed: Boolean(payload.replayed),
         notificationDelivered: Boolean(payload.notification?.delivered),
         channels: Array.isArray(payload.notification?.channels) ? payload.notification.channels : [],
         summaryText: `Заявка ${receivedOrder.id}\n\n${summaryText}`,
@@ -228,6 +238,7 @@ function CartOrderFlow({
       );
       setDraft(summaryText);
     } finally {
+      sendingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -251,9 +262,11 @@ function CartOrderFlow({
               Номер заказа: <span className="font-mono-num">{receipt.order.id}</span>
             </h2>
             <p className="text-sm text-slate-600 leading-relaxed">
-              {receipt.notificationDelivered
-                ? 'Уведомление сразу передано сотруднику магазина. Консультант свяжется с вами по указанному телефону, чтобы подтвердить наличие и цену.'
-                : 'Заявка сохранена в системе магазина и в вашей истории заказов. Автоматический мессенджер-канал сейчас не подключён — для максимально быстрого ответа также позвоните или отправьте текст в Viber / Telegram.'}
+              {receipt.replayed
+                ? 'Заявка уже зарегистрирована. Повторная отправка не создала дубликат. Статус доставки уведомления уточняется — при необходимости позвоните в магазин.'
+                : receipt.notificationDelivered
+                ? 'Уведомление доставлено в канал магазина. Консультант свяжется с вами по указанному телефону, чтобы подтвердить наличие и цену.'
+                : 'Заявка сохранена в системе магазина и в вашей истории заказов. Доставку уведомления пока не удалось подтвердить — для максимально быстрого ответа также позвоните или отправьте текст в Viber / Telegram.'}
             </p>
           </div>
         </div>

@@ -26,7 +26,7 @@ export function ProductCard({
   const isOil = product.categories.includes('oils') || product.categories.includes('antifreeze');
 
   return (
-    <article className="group bg-white rounded-xl border border-slate-200/85 hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden">
+    <article className="group bg-white rounded-xl border border-slate-200/85 hover:border-slate-300 hover:shadow-md transition-all duration-200 flex flex-col min-w-0 overflow-hidden">
       {/* Clean uniform pure-white studio stage — zero badge spam, uniform scale */}
       <a
         href={`#/product/${product.id}`}
@@ -44,13 +44,7 @@ export function ProductCard({
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
-            className={`w-full h-full object-contain transition-transform duration-300 ${
-              isBattery &&
-              product.brand.toUpperCase() === 'BOSCH' &&
-              (product.batterySpecs?.capacityAh ?? 0) >= 40
-                ? 'scale-[1.32] group-hover:scale-[1.38]'
-                : 'group-hover:scale-[1.04]'
-            }`}
+            className="w-full h-full object-contain transition-transform duration-300 sm:group-hover:scale-[1.04]"
           />
         ) : (
           <div className="w-full h-full rounded-lg bg-[#F6F7F9] flex flex-col items-center justify-center gap-2 text-slate-400">
@@ -72,7 +66,7 @@ export function ProductCard({
       <div className="p-4 sm:p-5 flex-1 flex flex-col">
         {/* Unboxed Brand · Article metadata line */}
         <div className="flex items-center gap-1.5 text-xs text-slate-500 mb-1.5 min-w-0">
-          <span className="font-semibold uppercase tracking-wide text-slate-600 shrink-0">
+          <span className="font-semibold uppercase tracking-wide text-slate-600 truncate max-w-[60%]">
             {product.brand || 'Оригинал'}
           </span>
           <span aria-hidden="true" className="text-slate-300">
@@ -90,7 +84,7 @@ export function ProductCard({
             e.preventDefault();
             onOpenProduct(product.id);
           }}
-          className="text-[15px] font-semibold text-[#111318] leading-snug line-clamp-2 group-hover:text-[#D51D3B] transition-colors mb-2"
+          className="min-h-[2.7em] text-[15px] font-semibold text-[#111318] leading-snug line-clamp-2 group-hover:text-[#D51D3B] transition-colors mb-2"
         >
           {product.displayTitle}
         </a>
@@ -102,8 +96,9 @@ export function ProductCard({
           </p>
         )}
 
+        <p className="mt-auto pb-2 text-sm font-semibold text-[#111318]">Цена по запросу</p>
         {/* Baseline-aligned action row */}
-        <div className="mt-auto pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+        <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex items-center gap-2">
             {isBattery && onToggleCompare ? (
               <button
@@ -119,11 +114,7 @@ export function ProductCard({
                 <Scale className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span>{isCompared ? 'В сравн.' : 'Сравнить'}</span>
               </button>
-            ) : (
-              <span className="block text-sm font-semibold text-[#111318] whitespace-nowrap">
-                Цена по запросу
-              </span>
-            )}
+            ) : null}
           </div>
 
           <button

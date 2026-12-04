@@ -28,9 +28,7 @@ const POLARITY_STEPS: { value: Polarity | ''; label: string }[] = [
 ];
 
 export function BatteryWizard({ filters, onApply }: BatteryWizardProps) {
-  const [open, setOpen] = useState(
-    () => !(filters.capacityBucket || filters.technology || filters.polarity),
-  );
+  const [open, setOpen] = useState(false);
   const [capacityBucket, setCapacityBucket] = useState<CapacityBucket | ''>(
     filters.capacityBucket || '',
   );
@@ -38,6 +36,7 @@ export function BatteryWizard({ filters, onApply }: BatteryWizardProps) {
   const [polarity, setPolarity] = useState<Polarity | ''>(filters.polarity || '');
 
   const handleApply = () => {
+    setOpen(false);
     onApply({
       capacityBucket,
       technology,
@@ -67,9 +66,9 @@ export function BatteryWizard({ filters, onApply }: BatteryWizardProps) {
           </div>
           <div>
             <h2 className="text-sm font-semibold text-[#111318]">
-              Быстрый подбор АКБ за 3 клика
+              Подбор АКБ
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="hidden sm:block text-xs text-slate-500">
               Не знаете точную модель? Выберите двигатель, Start-Stop и расположение плюса.
             </p>
           </div>
@@ -78,14 +77,16 @@ export function BatteryWizard({ filters, onApply }: BatteryWizardProps) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
+          aria-expanded={open}
+          aria-controls="battery-wizard-panel"
           className="h-8 px-3 rounded-lg bg-white border border-slate-200 hover:border-slate-300 text-xs font-semibold text-[#111318] transition-colors cursor-pointer"
         >
-          {open ? 'Свернуть мастер' : 'Открыть мастер'}
+          {open ? 'Свернуть' : 'Подобрать за 3 клика'}
         </button>
       </div>
 
       {open && (
-        <div className="p-4 sm:p-5 space-y-5">
+        <div id="battery-wizard-panel" className="p-4 sm:p-5 space-y-5">
           {/* Step 1: Engine / vehicle */}
           <div className="space-y-2">
             <p className="text-xs font-semibold text-slate-600">

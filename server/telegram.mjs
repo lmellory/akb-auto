@@ -413,7 +413,11 @@ export function createTelegramWebhookService({
   }
 
   async function sendOrdersList(chatId) {
-    const recent = await store.listRecentOrders(6);
+    let recent;
+    try { recent = await store.listRecentOrders(6); } catch {
+      await tgCall('sendMessage', { chat_id: chatId, text: 'Не удалось загрузить заявки. Повторите попытку через минуту.' });
+      return;
+    }
     if (recent.length === 0) {
       await tgCall('sendMessage', {
         chat_id: chatId,

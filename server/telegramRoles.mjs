@@ -1,3 +1,4 @@
+import { CLAIM_ORDER_LUA } from './orderStorage.mjs';
 import crypto from 'node:crypto';
 
 export const STAFF_KEY = 'akb:tg:staff';
@@ -202,7 +203,7 @@ export function createTelegramRoleStore({
       });
       if (!res.ok) return { ok: false, result: null };
       const payload = await res.json().catch(() => null);
-      if (!payload || typeof payload !== 'object') return { ok: false, result: null };
+      if (!payload || typeof payload !== 'object' || payload.error || !('result' in payload)) return { ok: false, result: null };
       return { ok: true, result: payload.result };
     } catch {
       return { ok: false, result: null };
@@ -505,50 +506,37 @@ export function createTelegramRoleStore({
   async function listRecentOrders(limit = 5) {
     if (!enabled) return [];
     const res = await redisCommand(['LRANGE', 'akb:orders:recent', '0', String(Math.max(0, limit - 1))]);
-    if (!res.ok || !Array.isArray(res.result)) return [];
+    if (!res.ok || !Array.isArray(res.result)) throw new Error('Не удалось загрузить список заявок');
     const out = [];
     for (const raw of res.result) {
       if (typeof raw !== 'string') continue;
-      try {
-        const parsed = JSON.parse(raw);
-        if (parsed?.id) out.push(parsed);
-      } catch {
-        // ignore bad entry
-      }
+      let id;
+      try { id = raw.startsWith('{') ? JSON.parse(raw)?.id : raw; } catch { continue; }
+      if (!/^AKB-[A-Z0-9-]+$/i.test(id || '')) continue;
+      const got = await redisGet(`akb:order:${id}`);
+      if (!got.ok) throw new Error('Не удалось загрузить актуальные заявки');
+      if (typeof got.result !== 'string') continue;
+      try { const current = JSON.parse(got.result); if (current?.id === id) out.push(current); } catch { /* skip corrupt record */ }
     }
     return out;
   }
 
   async function claimOrder({ orderId, actorChatId, actorName }) {
-    if (!enabled || !/^AKB-[A-Z0-9-]+$/i.test(String(orderId || ''))) {
-      return { ok: false, error: 'Некорректный номер заказа.' };
+    const actor = normalizeChatId(actorChatId);
+    if (!enabled || !actor || !/^AKB-[A-Z0-9-]+$/i.test(String(orderId || ''))) {
+      return { ok: false, error: 'Некорректный номер заказа или сотрудник.' };
     }
-    const orderKey = `akb:order:${orderId}`;
-    const got = await redisGet(orderKey);
-    if (!got.ok || typeof got.result !== 'string') {
-      return { ok: false, error: 'Заказ не найден или срок хранения истёк.' };
-    }
-    let order;
+    const saved = await redisCommand(['EVAL', CLAIM_ORDER_LUA, '1', `akb:order:${orderId}`,
+      actor, String(actorName || 'Сотрудник').slice(0,80), String(now())]);
+    if (!saved.ok || !Array.isArray(saved.result)) return { ok: false, error: 'Не удалось сохранить назначение. Повторите попытку.' };
+    const [tag, raw] = saved.result;
+    if (tag === 'MISSING') return { ok: false, error: 'Заказ не найден или срок хранения истёк.' };
+    if (!['OK','CLAIMED'].includes(tag)) return { ok: false, error: 'Не удалось сохранить назначение.' };
     try {
-      order = JSON.parse(got.result);
-    } catch {
-      return { ok: false, error: 'Запись заказа повреждена.' };
-    }
-    if (order.claimedBy?.chatId && order.claimedBy.chatId !== normalizeChatId(actorChatId)) {
-      return {
-        ok: false,
-        alreadyClaimed: true,
-        claimedBy: order.claimedBy,
-        order,
-      };
-    }
-    order.claimedBy = {
-      chatId: normalizeChatId(actorChatId),
-      name: String(actorName || 'Сотрудник').slice(0, 80),
-      claimedAt: now(),
-    };
-    await redisCommand(['SET', orderKey, JSON.stringify(order), 'EX', String(60 * 60 * 24 * 90)]);
-    return { ok: true, order };
+      const order = JSON.parse(raw);
+      if (tag === 'CLAIMED') return { ok: false, alreadyClaimed: true, claimedBy: order.claimedBy, order };
+      return { ok: true, order };
+    } catch { return { ok: false, error: 'Запись заказа повреждена.' }; }
   }
 
   async function getRecipients({ fallbackChatId = '' } = {}) {
