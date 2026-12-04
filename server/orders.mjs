@@ -110,11 +110,15 @@ export function createOrdersService({
   globalLimit = 120,
   windowSeconds = 900,
 } = {}) {
-  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
-  const hasRedis = Boolean(cleanUrl && kvToken);
-  const hasTelegram = Boolean(telegramBotToken && telegramChatId);
-  const safeWebhookUrl =
-    typeof webhookUrl === 'string' && webhookUrl.startsWith('https://') ? webhookUrl : '';
+  const cleanUrl = String(kvUrl || '').trim().replace(/\/+$/, '');
+  const cleanKvToken = String(kvToken || '').trim();
+  const cleanBotToken = String(telegramBotToken || '').trim();
+  const cleanChatId = String(telegramChatId || '').trim();
+  const hasRedis = Boolean(cleanUrl && cleanKvToken);
+  const hasTelegram = Boolean(cleanBotToken && cleanChatId);
+  const cleanWebhookUrl = String(webhookUrl || '').trim();
+  const cleanWebhookSecret = String(webhookSecret || '').trim();
+  const safeWebhookUrl = cleanWebhookUrl.startsWith('https://') ? cleanWebhookUrl : '';
   const clients = new Map();
   let globalWindow = 0;
   let globalCount = 0;
@@ -170,7 +174,7 @@ export function createOrdersService({
         globalLimit,
         windowSeconds,
         kvUrl: cleanUrl,
-        kvToken,
+        kvToken: cleanKvToken,
         rateSalt,
         fetchImpl,
       })
@@ -223,7 +227,7 @@ export function createOrdersService({
             clientSecret,
             sessionSecret,
             kvUrl: cleanUrl,
-            kvToken,
+            kvToken: cleanKvToken,
             fetchImpl,
           })
         : null;
@@ -254,7 +258,7 @@ export function createOrdersService({
         const saveRes = await fetchImpl(`${cleanUrl}/pipeline`, {
           method: 'POST',
           headers: {
-            Authorization: `Bearer ${kvToken}`,
+            Authorization: `Bearer ${cleanKvToken}`,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify([
@@ -277,12 +281,12 @@ export function createOrdersService({
     if (hasTelegram) {
       try {
         const tgRes = await fetchImpl(
-          `https://api.telegram.org/bot${encodeURIComponent(telegramBotToken)}/sendMessage`,
+          `https://api.telegram.org/bot${encodeURIComponent(cleanBotToken)}/sendMessage`,
           {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              chat_id: telegramChatId,
+              chat_id: cleanChatId,
               text: formatTelegramMessage(order),
               disable_web_page_preview: true,
             }),
@@ -305,7 +309,7 @@ export function createOrdersService({
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            ...(webhookSecret ? { 'X-AKB-Webhook-Secret': webhookSecret } : {}),
+            ...(cleanWebhookSecret ? { 'X-AKB-Webhook-Secret': cleanWebhookSecret } : {}),
           },
           body: JSON.stringify({ event: 'order.created', order }),
           signal: AbortSignal.timeout(5000),
