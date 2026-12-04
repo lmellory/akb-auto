@@ -59,14 +59,17 @@ function parseHashRoute(hash: string): ParsedRoute {
   if (parts.length === 0) {
     return { view: 'home', category: '', productId: '', articleSlug: '' };
   }
-  if(parts[0]==='account') return {view:'account',category:'',productId:'',articleSlug:''};
-  if (parts[0] === 'catalog') {
-    return { view: 'catalog', category: parts[1] || '', productId: '', articleSlug: '' };
+  if (parts[0] === 'account' || parts[0] === 'user') {
+    return { view: 'account', category: '', productId: '', articleSlug: '' };
+  }
+  if (parts[0] === 'catalog' || parts[0] === 'search') {
+    const category = parts[0] === 'catalog' ? (parts[1] === 'list' ? parts[2] || '' : parts[1] || '') : '';
+    return { view: 'catalog', category, productId: '', articleSlug: '' };
   }
   if (parts[0] === 'product' && parts[1]) {
     return { view: 'product', category: '', productId: parts[1], articleSlug: '' };
   }
-  if (parts[0] === 'tecdoc') {
+  if (parts[0] === 'tecdoc' || parts[0] === 'model') {
     return { view: 'tecdoc', category: '', productId: '', articleSlug: '' };
   }
   if (parts[0] === 'cart') {
@@ -79,18 +82,30 @@ function parseHashRoute(hash: string): ParsedRoute {
     return { view: 'contacts', category: '', productId: '', articleSlug: '' };
   }
   if (parts[0] === 'article' && parts[1]) {
+    if (parts[1] === 'delivery') {
+      return { view: 'delivery', category: '', productId: '', articleSlug: '' };
+    }
     return { view: 'article', category: '', productId: '', articleSlug: parts[1] };
   }
   return { view: 'notfound', category: '', productId: '', articleSlug: '' };
 }
 
+function initialHashFromLocation(): string {
+  if (window.location.hash) return window.location.hash;
+  if ([import.meta.env.BASE_URL, `${import.meta.env.BASE_URL}index.html`].includes(window.location.pathname)) {
+    return '#/';
+  }
+  const params = new URLSearchParams(window.location.search);
+  params.delete('auth_error');
+  const q = params.size ? `?${params.toString()}` : '';
+  return `#${window.location.pathname}${q}`;
+}
+
 export default function App() {
   const [dataset, setDataset] = useState<CatalogDataset | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [route, setRoute] = useState<ParsedRoute>(() =>
-    parseHashRoute(window.location.hash || ([import.meta.env.BASE_URL,import.meta.env.BASE_URL+'index.html'].includes(window.location.pathname)?'#/':'#'+window.location.pathname)),
-  );
-  const [filters, setFilters] = useState<CatalogFilters>(() => readFilters(window.location.hash));
+  const [route, setRoute] = useState<ParsedRoute>(() => parseHashRoute(initialHashFromLocation()));
+  const [filters, setFilters] = useState<CatalogFilters>(() => readFilters(initialHashFromLocation()));
   const [cart, setCart] = useState<CartItem[]>([]);
   const [garage, setGarage] = useState<GarageCar[]>([]);
   const [orders, setOrders] = useState<OrderHistoryEntry[]>([]);
@@ -112,6 +127,20 @@ export default function App() {
       return null;
     }
   });
+
+  useEffect(() => {
+    if (!authError) return;
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('auth_error')) {
+        url.searchParams.delete('auth_error');
+        const nextUrl = `${url.pathname}${url.search}${url.hash || '#/account'}`;
+        window.history.replaceState(null, '', nextUrl);
+      }
+    } catch {
+      // ignore history errors
+    }
+  }, [authError]);
 
   useEffect(() => {
     let active = true;

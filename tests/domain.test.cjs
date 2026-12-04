@@ -1,6 +1,12 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {queryProducts,normalizeCart,restoreCartItem}=require('../public/domain.js');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const mod={exports:{}};
+const code=fs.readFileSync(path.resolve(__dirname,'../public/domain.js'),'utf8');
+vm.runInThisContext(`(function(module,exports){${code}\n})`,'public/domain.js')(mod,mod.exports);
+const {queryProducts,normalizeCart,restoreCartItem}=mod.exports;
 const products=[
  {id:'a',article:'0 092 S40 080',brand:'BOSCH',name:'Аккумулятор 74 Ah',categories:['batteries'],available:true,price:null},
  {id:'b',article:'AB-12',brand:'SHELL',name:'Масло 5W-30',categories:['oils'],available:false,price:null}

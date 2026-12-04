@@ -1,11 +1,15 @@
-import {readFile,writeFile,readdir,stat} from 'node:fs/promises';
+import {readFile,writeFile,readdir,rm} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 const root=path.resolve('dist');
+const base=(process.env.AKB_BASE_PATH || '/').replace(/\/*$/, '/');
+if(base==='/'){
+ const legacyEntries=['app.js','data.js','domain.js','media.js','pwa.js','styles.css','_headers','article','cart','catalog','contacts','news','search','tecdoc','user'];
+ await Promise.all(legacyEntries.map(entry=>rm(path.join(root,entry),{recursive:true,force:true})));
+}
 const names=await readdir(path.join(root,'assets'));
 const files=['/','/index.html','/akb/catalog.json','/manifest.webmanifest',...names.filter(n=>/^index-.*\.(js|css)$/.test(n)||/\.woff2$/.test(n)||/^(icon-192|icon-512|icon-maskable-512|apple-touch-icon)\.png$/.test(n)).map(n=>'/assets/'+n)];
 const hash=createHash('sha256');for(const file of files)hash.update(await readFile(path.join(root,file==='/'?'index.html':file.slice(1))));
-const base=(process.env.AKB_BASE_PATH || '/').replace(/\/*$/, '/');
 hash.update(base);
 const cache='akb-react-'+hash.digest('hex').slice(0,12);
 const routes=JSON.parse(await readFile('route-map.json','utf8'));const legacy=Object.fromEntries(routes.map(r=>[decodeURIComponent(r.source).replace(/\/+$/,''),r.route]));
