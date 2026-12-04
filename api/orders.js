@@ -14,6 +14,7 @@ const service = createOrdersService({
   sessionSecret: process.env.AUTH_SESSION_SECRET || '',
   telegramBotToken: process.env.TELEGRAM_BOT_TOKEN || '',
   telegramChatId: process.env.TELEGRAM_CHAT_ID || '',
+  telegramOwnerId: process.env.TELEGRAM_OWNER_ID || process.env.TELEGRAM_CHAT_ID || '',
   webhookUrl: process.env.ORDER_WEBHOOK_URL || '',
   webhookSecret: process.env.ORDER_WEBHOOK_SECRET || '',
 });

@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import { readVerifiedSessionAsync } from './auth.mjs';
 import { sanitizeOrderItems } from './profile.mjs';
 import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
+import { formatTelegramOrderText } from './telegram.mjs';
+import { createTelegramRoleStore, normalizeChatId } from './telegramRoles.mjs';
 
 const ORDER_TTL_SECONDS = 60 * 60 * 24 * 90;
 
@@ -29,27 +31,6 @@ function formatOrderId(timestamp) {
   const dd = String(d.getUTCDate()).padStart(2, '0');
   const suffix = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `AKB-${yy}${mm}${dd}-${suffix}`;
-}
-
-function formatTelegramMessage(order) {
-  const lines = [
-    `Новая заявка ${order.id}`,
-    `Клиент: ${order.customerName}`,
-    `Телефон: ${order.customerPhone}`,
-    `Получение: ${order.deliveryMethod === 'delivery' ? 'Доставка ПМР' : 'Самовывоз (Тирасполь, ул. Котовского, 65)'}`,
-  ];
-  if (order.carLabel) {
-    lines.push(`Авто: ${order.carLabel}`);
-  }
-  if (order.comment) {
-    lines.push(`Комментарий: ${order.comment}`);
-  }
-  lines.push('', 'Позиции:');
-  order.items.forEach((item, idx) => {
-    const meta = [item.brand, item.article ? `арт. ${item.article}` : ''].filter(Boolean).join(', ');
-    lines.push(`${idx + 1}. ${item.name}${meta ? ` [${meta}]` : ''} — ${item.quantity} шт.`);
-  });
-  return lines.join('\n');
 }
 
 async function exceedsOrderRedisRateLimit({
@@ -101,6 +82,7 @@ export function createOrdersService({
   sessionSecret = '',
   telegramBotToken = '',
   telegramChatId = '',
+  telegramOwnerId = '',
   webhookUrl = '',
   webhookSecret = '',
   rateSalt = 'orders',
@@ -113,15 +95,24 @@ export function createOrdersService({
   const cleanUrl = String(kvUrl || '').trim().replace(/\/+$/, '');
   const cleanKvToken = String(kvToken || '').trim();
   const cleanBotToken = String(telegramBotToken || '').trim();
-  const cleanChatId = String(telegramChatId || '').trim();
+  const cleanChatId = normalizeChatId(telegramChatId);
+  const cleanOwnerId = normalizeChatId(telegramOwnerId || cleanChatId);
   const hasRedis = Boolean(cleanUrl && cleanKvToken);
-  const hasTelegram = Boolean(cleanBotToken && cleanChatId);
+  const hasTelegram = Boolean(cleanBotToken && (cleanChatId || cleanOwnerId || hasRedis));
   const cleanWebhookUrl = String(webhookUrl || '').trim();
   const cleanWebhookSecret = String(webhookSecret || '').trim();
   const safeWebhookUrl = cleanWebhookUrl.startsWith('https://') ? cleanWebhookUrl : '';
   const clients = new Map();
   let globalWindow = 0;
   let globalCount = 0;
+
+  const roleStore = createTelegramRoleStore({
+    kvUrl: cleanUrl,
+    kvToken: cleanKvToken,
+    ownerId: cleanOwnerId,
+    fetchImpl,
+    now,
+  });
 
   return async function handleOrdersRequest(request, { ip = 'unknown' } = {}) {
     if (request.method !== 'POST') {
@@ -279,27 +270,42 @@ export function createOrdersService({
     const deliveredChannels = [];
 
     if (hasTelegram) {
-      try {
-        const tgRes = await fetchImpl(
-          `https://api.telegram.org/bot${encodeURIComponent(cleanBotToken)}/sendMessage`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: cleanChatId,
-              text: formatTelegramMessage(order),
-              disable_web_page_preview: true,
-            }),
-            signal: AbortSignal.timeout(5000),
-            redirect: 'error',
-          },
+      const targetInfo = await roleStore.getRecipients({ fallbackChatId: cleanChatId });
+      const recipients = targetInfo.recipients.length
+        ? targetInfo.recipients
+        : [cleanChatId || cleanOwnerId].filter(Boolean);
+
+      if (recipients.length > 0) {
+        const text = formatTelegramOrderText(order, targetInfo);
+        const replyMarkup = {
+          inline_keyboard: [[{ text: '✅ Взять в работу', callback_data: `order:claim:${order.id}` }]],
+        };
+
+        const sends = await Promise.allSettled(
+          recipients.map(async (recipientId) => {
+            const tgRes = await fetchImpl(
+              `https://api.telegram.org/bot${encodeURIComponent(cleanBotToken)}/sendMessage`,
+              {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  chat_id: recipientId,
+                  text,
+                  disable_web_page_preview: true,
+                  reply_markup: replyMarkup,
+                }),
+                signal: AbortSignal.timeout(5000),
+                redirect: 'error',
+              },
+            );
+            if (!tgRes.ok) return false;
+            const tgJson = await tgRes.json().catch(() => null);
+            return Boolean(tgJson?.ok);
+          }),
         );
-        if (tgRes.ok) {
-          const tgJson = await tgRes.json().catch(() => null);
-          if (tgJson?.ok) deliveredChannels.push('telegram');
-        }
-      } catch {
-        // notification failure is tracked via deliveredChannels
+
+        const anyOk = sends.some((r) => r.status === 'fulfilled' && r.value === true);
+        if (anyOk) deliveredChannels.push('telegram');
       }
     }
 

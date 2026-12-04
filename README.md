@@ -15,16 +15,19 @@
 .
 ├── api/                         # Тонкие Vercel Serverless entrypoint'ы
 │   ├── auth/google.js           # OAuth авторизация, сессия и logout
-│   ├── orders.js                # Серверный приём заявок и уведомления магазину
+│   ├── orders.js                # Серверный приём заявок и уведомления по ролям/сменам
 │   ├── profile.js               # Синхронизация профиля пользователя
-│   └── tecdoc.js                # Прокси запросов к TecDoc API
+│   ├── tecdoc.js                # Прокси запросов к TecDoc API
+│   └── telegram/webhook.js      # Webhook Telegram-бота (касты, смены, /start баннер)
 │
 ├── server/                      # Серверная бизнес-логика и безопасность
 │   ├── auth.mjs                 # OAuth 2.0, cookie/JWT, Redis-отзыв jti и rate-limit
-│   ├── orders.mjs               # Валидация заявок, сохранение в Redis, Telegram/Webhook
+│   ├── orders.mjs               # Валидация заявок, сохранение в Redis, рассылка по смене
 │   ├── profile.mjs              # Версионирование (CAS), `502` при сбое и хранение профиля
 │   ├── security.mjs             # Заголовки безопасности, origin-проверки, CSP helpers
-│   └── tecdoc.mjs               # Клиент TecDoc V2 и Redis-лимитер запросов
+│   ├── tecdoc.mjs               # Клиент TecDoc V2 и Redis-лимитер запросов
+│   ├── telegram.mjs             # Обработчик команд/кнопок Telegram-бота
+│   └── telegramRoles.mjs        # Касты (Создатель, Главный, Админ, Продавец), смены, инвайты
 │
 ├── src/                         # Клиентское приложение
 │   ├── App.tsx                  # Корневой роутинг и композиция представлений
@@ -49,11 +52,12 @@
 │
 ├── tests/                       # Интеграционные и контрактовые тесты
 │   ├── domain.test.cjs          # Проверка домена и метаданных
-│   ├── orders.test.mjs          # Проверка приёма заявок, rate-limit и уведомлений
+│   ├── orders.test.mjs          # Проверка приёма заявок, маршрутизации и rate-limit
 │   ├── profile.test.mjs         # Проверка версий (409), сбоев Redis (502) и валидации
 │   ├── pwa.test.cjs             # Проверка PWA-манифеста, SW и legacy-ассетов
 │   ├── security.test.mjs        # Проверка auth, origin, CSRF, rate-limit и CSP
 │   ├── tecdoc.test.mjs          # Серверный тест TecDoc-прокси
+│   ├── telegram.test.mjs        # Проверка ролей, смен, инвайтов и Telegram webhook
 │   ├── vehicles.test.cjs        # Проверка базы автомобилей
 │   └── test_product_photos.py   # Тесты скрипта импорта фото
 │
@@ -76,7 +80,8 @@
 - `AUTH_SESSION_SECRET` — секрет подписи сессионных токенов
 - `KV_REST_API_URL` / `UPSTASH_REDIS_REST_URL` — URL Redis для сессий, профилей, заказов и rate-limit
 - `KV_REST_API_TOKEN` / `UPSTASH_REDIS_REST_TOKEN` — токен доступа к Redis
-- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` — опциональные уведомления о новых заявках в Telegram магазину
+- `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHAT_ID` / `TELEGRAM_OWNER_ID` — бот, создатель и рассылка заявок
+- `TELEGRAM_WEBHOOK_SECRET` / `TELEGRAM_BOT_USERNAME` — подпись webhook бота в Telegram
 - `ORDER_WEBHOOK_URL` / `ORDER_WEBHOOK_SECRET` — опциональный HTTPS-webhook при поступлении заявки
 - `AKB_BASE_PATH` — опциональный base path для сборки на GitHub Pages (`/akb-auto/`)
 

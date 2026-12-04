@@ -182,3 +182,61 @@ test('keeps order persisted when Telegram fails and enforces rate limit', async 
   );
   assert.equal(r2.status, 429);
 });
+
+test('routes order notifications only to active shift sellers plus opted-in chiefs/owner', async () => {
+  const staffSnapshot = JSON.stringify({
+    version: 1,
+    members: {
+      '100': { chatId: '100', role: 'owner', name: 'Саша', receiveOrders: true },
+      '200': { chatId: '200', role: 'chief', name: 'Главный', receiveOrders: true },
+      '300': { chatId: '300', role: 'admin', name: 'Админ', receiveOrders: false },
+      '401': { chatId: '401', role: 'seller', name: 'Продавец Открыт', shiftOpen: true },
+      '402': { chatId: '402', role: 'seller', name: 'Продавец Закрыт', shiftOpen: false },
+    },
+  });
+  const sentChatIds = [];
+
+  const fetchMock = async (url, init = {}) => {
+    const parsed = new URL(url);
+    if (parsed.origin === 'https://redis.upstash.io') {
+      if (parsed.pathname === '/get/akb%3Atg%3Astaff') {
+        return Response.json({ result: staffSnapshot });
+      }
+      if (parsed.pathname === '/pipeline') {
+        const cmds = JSON.parse(init.body || '[]');
+        if (cmds[0]?.[0] === 'INCR') {
+          return Response.json([{ result: 1 }, { result: 1 }, { result: 1 }, { result: 1 }]);
+        }
+        return Response.json([{ result: 'OK' }, { result: 1 }, { result: 'OK' }]);
+      }
+    }
+    if (parsed.origin === 'https://api.telegram.org') {
+      const body = JSON.parse(init.body || '{}');
+      sentChatIds.push(body.chat_id);
+      return Response.json({ ok: true, result: { message_id: sentChatIds.length } });
+    }
+    return new Response('Not found', { status: 404 });
+  };
+
+  const svc = createOrdersService({
+    kvUrl: 'https://redis.upstash.io',
+    kvToken: 'tok',
+    telegramBotToken: 'bot-secret',
+    telegramOwnerId: '100',
+    fetchImpl: fetchMock,
+  });
+
+  const res = await svc(
+    new Request('https://akb-auto.vercel.app/api/orders', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        customerName: 'Мария',
+        customerPhone: '+373 777 44556',
+        items: [{ id: 'p1', name: 'Varta Blue 60', quantity: 1 }],
+      }),
+    }),
+  );
+  assert.equal(res.status, 201);
+  assert.deepEqual(sentChatIds.sort(), ['100', '200', '401']);
+});
