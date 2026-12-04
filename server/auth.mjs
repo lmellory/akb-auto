@@ -1,8 +1,9 @@
 import crypto from 'node:crypto';
+import { API_SECURITY_HEADERS, isCrossSiteRequest, timingSafeEqualStrings } from './security.mjs';
 
 const SESSION_COOKIE = 'akb_session';
 const STATE_COOKIE = 'akb_oauth_state';
-const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+const SESSION_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
 
 function parseCookies(header) {
   const result = {};
@@ -29,6 +30,14 @@ function base64UrlDecode(input) {
   return Buffer.from(input, 'base64url').toString('utf8');
 }
 
+export function resolveSigningKey({ sessionSecret = '', clientSecret = '' } = {}) {
+  if (sessionSecret) return sessionSecret;
+  if (clientSecret) {
+    return crypto.createHmac('sha256', clientSecret).update('akb-session-key-v1').digest('hex');
+  }
+  return '';
+}
+
 export function signSession(payload, secret) {
   const body = base64UrlEncode(JSON.stringify(payload));
   const sig = crypto.createHmac('sha256', secret).update(body).digest('base64url');
@@ -36,9 +45,57 @@ export function signSession(payload, secret) {
 }
 
 export function readVerifiedSession(request, { clientSecret = '', sessionSecret = '' } = {}) {
-  const signingSecret = sessionSecret || clientSecret;
+  const signingSecret = resolveSigningKey({ sessionSecret, clientSecret });
   const cookies = parseCookies(request.headers.get('cookie') || '');
   return verifySession(cookies[SESSION_COOKIE], signingSecret);
+}
+
+export async function isTokenRevoked(jti, { kvUrl = '', kvToken = '', fetchImpl = fetch } = {}) {
+  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
+  if (!cleanUrl || !kvToken || !jti || !/^[a-f0-9]{16,64}$/i.test(jti)) return false;
+  try {
+    const res = await fetchImpl(`${cleanUrl}/get/${encodeURIComponent(`akb:revoked:${jti}`)}`, {
+      headers: { Authorization: `Bearer ${kvToken}` },
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) return false;
+    const payload = await res.json().catch(() => null);
+    return payload?.result === '1';
+  } catch {
+    return false;
+  }
+}
+
+export async function revokeToken(jti, expMs, { kvUrl = '', kvToken = '', fetchImpl = fetch } = {}) {
+  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
+  if (!cleanUrl || !kvToken || !jti || !/^[a-f0-9]{16,64}$/i.test(jti)) return;
+  const ttl = Math.max(60, Math.min(SESSION_TTL_SECONDS, Math.ceil((expMs - Date.now()) / 1000) || SESSION_TTL_SECONDS));
+  try {
+    await fetchImpl(cleanUrl, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kvToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(['SET', `akb:revoked:${jti}`, '1', 'EX', String(ttl)]),
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // ignore transient storage error on logout
+  }
+}
+
+export async function readVerifiedSessionAsync(
+  request,
+  { clientSecret = '', sessionSecret = '', kvUrl = '', kvToken = '', fetchImpl = fetch } = {},
+) {
+  const session = readVerifiedSession(request, { clientSecret, sessionSecret });
+  if (!session) return null;
+  if (session.jti && kvUrl && kvToken) {
+    const revoked = await isTokenRevoked(session.jti, { kvUrl, kvToken, fetchImpl });
+    if (revoked) return null;
+  }
+  return session;
 }
 
 function verifySession(token, secret) {
@@ -48,21 +105,23 @@ function verifySession(token, secret) {
   const body = token.slice(0, dotIdx);
   const sig = token.slice(dotIdx + 1);
   const expected = crypto.createHmac('sha256', secret).update(body).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expBuf = Buffer.from(expected);
-  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+  if (!timingSafeEqualStrings(sig, expected)) {
     return null;
   }
   try {
     const data = JSON.parse(base64UrlDecode(body));
-    if (!data || typeof data.exp !== 'number' || data.exp < Date.now()) {
+    if (!data || typeof data.exp !== 'number' || data.exp < Date.now() || typeof data.sub !== 'string' || !data.sub.trim()) {
       return null;
     }
+    const picture =
+      typeof data.picture === 'string' && data.picture.startsWith('https://') ? data.picture : '';
     return {
-      sub: String(data.sub || ''),
+      sub: data.sub.trim(),
       name: String(data.name || ''),
       email: String(data.email || ''),
-      picture: typeof data.picture === 'string' ? data.picture : '',
+      picture,
+      jti: typeof data.jti === 'string' ? data.jti : '',
+      exp: data.exp,
     };
   } catch {
     return null;
@@ -87,6 +146,7 @@ function jsonResponse(data, status = 200, headers = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
+      ...API_SECURITY_HEADERS,
       ...headers,
     },
   });
@@ -96,6 +156,7 @@ function redirectResponse(location, cookies = []) {
   const headers = new Headers({
     Location: location,
     'Cache-Control': 'no-store',
+    ...API_SECURITY_HEADERS,
   });
   for (const cookie of cookies) {
     headers.append('Set-Cookie', cookie);
@@ -107,9 +168,11 @@ export function createGoogleAuthService({
   clientId = '',
   clientSecret = '',
   sessionSecret = '',
+  kvUrl = '',
+  kvToken = '',
   fetchImpl = fetch,
 } = {}) {
-  const signingSecret = sessionSecret || clientSecret;
+  const signingSecret = resolveSigningKey({ sessionSecret, clientSecret });
   const configured = Boolean(clientId && clientSecret);
 
   return async function handleAuthRequest(request) {
@@ -120,15 +183,31 @@ export function createGoogleAuthService({
     const cookies = parseCookies(request.headers.get('cookie') || '');
 
     if (action === 'session') {
-      const user = verifySession(cookies[SESSION_COOKIE], signingSecret);
+      const user = await readVerifiedSessionAsync(request, {
+        clientSecret,
+        sessionSecret,
+        kvUrl,
+        kvToken,
+        fetchImpl,
+      });
       return jsonResponse({
         authenticated: Boolean(user),
         configured,
-        user,
+        user: user ? { sub: user.sub, name: user.name, email: user.email, picture: user.picture } : null,
       });
     }
 
     if (action === 'logout') {
+      if (request.method !== 'POST') {
+        return jsonResponse({ error: 'Method not allowed' }, 405, { Allow: 'POST' });
+      }
+      if (isCrossSiteRequest(request)) {
+        return jsonResponse({ error: 'Cross-site request forbidden' }, 403);
+      }
+      const current = verifySession(cookies[SESSION_COOKIE], signingSecret);
+      if (current?.jti) {
+        await revokeToken(current.jti, current.exp, { kvUrl, kvToken, fetchImpl });
+      }
       return jsonResponse(
         { ok: true },
         200,
@@ -173,7 +252,7 @@ export function createGoogleAuthService({
       const state = url.searchParams.get('state');
       const expectedState = cookies[STATE_COOKIE];
 
-      if (!code || !state || !expectedState || state !== expectedState) {
+      if (!code || !timingSafeEqualStrings(state || '', expectedState || '')) {
         return redirectResponse(`${origin}/?auth_error=invalid_state#/account`, [clearStateCookie]);
       }
 
@@ -189,6 +268,7 @@ export function createGoogleAuthService({
             redirect_uri: redirectUri,
             grant_type: 'authorization_code',
           }).toString(),
+          signal: AbortSignal.timeout(10000),
         });
 
         if (!tokenRes.ok) {
@@ -202,6 +282,7 @@ export function createGoogleAuthService({
 
         const userRes = await fetchImpl('https://openidconnect.googleapis.com/v1/userinfo', {
           headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          signal: AbortSignal.timeout(10000),
         });
 
         if (!userRes.ok) {
@@ -209,12 +290,18 @@ export function createGoogleAuthService({
         }
 
         const profile = await userRes.json();
+        if (!profile || typeof profile.sub !== 'string' || !profile.sub.trim() || profile.email_verified === false) {
+          return redirectResponse(`${origin}/?auth_error=userinfo_failed#/account`, [clearStateCookie]);
+        }
+
         const sessionToken = signSession(
           {
-            sub: profile.sub,
-            name: profile.name || profile.email || 'Пользователь',
-            email: profile.email || '',
-            picture: profile.picture || '',
+            sub: profile.sub.trim(),
+            name: String(profile.name || profile.email || 'Пользователь').slice(0, 120),
+            email: String(profile.email || '').slice(0, 200),
+            picture: typeof profile.picture === 'string' && profile.picture.startsWith('https://') ? profile.picture.slice(0, 400) : '',
+            jti: crypto.randomBytes(12).toString('hex'),
+            iat: Date.now(),
             exp: Date.now() + SESSION_TTL_SECONDS * 1000,
           },
           signingSecret,

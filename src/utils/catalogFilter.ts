@@ -5,6 +5,7 @@ import type {
   CatalogFilters,
   EnrichedProduct,
   GarageCar,
+  OrderHistoryEntry,
 } from '../types/akb';
 
 export function normalizeSearchKey(value: string): string {
@@ -133,6 +134,28 @@ export function filterCatalogProducts(
   };
 }
 
+export function safeCustomImageSrc(value: unknown): string | null {
+  if (typeof value !== 'string' || !value || value.includes('..')) return null;
+  if (/^\/?akb\/[a-zA-Z0-9/_.-]+\.(?:webp|png|jpe?g|svg)$/i.test(value)) {
+    return value;
+  }
+  try {
+    const parsed = new URL(value);
+    if (
+      parsed.protocol === 'https:' &&
+      ['cdn.tecdoc.site', 'tecdoc.site'].includes(parsed.hostname) &&
+      !parsed.search &&
+      !parsed.hash &&
+      /\.(?:webp|png|jpe?g|gif|svg)$/i.test(parsed.pathname)
+    ) {
+      return parsed.href.slice(0, 400);
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function normalizeCartItems(raw: unknown, validIds: Set<string>): CartItem[] {
   if (!Array.isArray(raw)) return [];
   const map = new Map<string, CartItem>();
@@ -167,10 +190,7 @@ export function normalizeCartItems(raw: unknown, validIds: Set<string>): CartIte
           article: custom.article.slice(0, 80),
           brand: custom.brand.slice(0, 80),
           name: custom.name.slice(0, 200),
-          imageSrc:
-            typeof custom.imageSrc === 'string' && custom.imageSrc.startsWith('https://')
-              ? custom.imageSrc
-              : null,
+          imageSrc: safeCustomImageSrc(custom.imageSrc),
           tecdocId:
             typeof custom.tecdocId === 'string' && /^\d{1,12}$/.test(custom.tecdocId)
               ? custom.tecdocId
@@ -182,6 +202,62 @@ export function normalizeCartItems(raw: unknown, validIds: Set<string>): CartIte
     }
   }
   return [...map.values()];
+}
+
+export function normalizeOrderHistory(raw: unknown): OrderHistoryEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const out: OrderHistoryEntry[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Partial<OrderHistoryEntry>;
+    if (typeof rec.id !== 'string' || !rec.id.trim() || !Array.isArray(rec.items)) continue;
+    const items = rec.items
+      .filter(
+        (it): it is OrderHistoryEntry['items'][number] =>
+          Boolean(it) &&
+          typeof it === 'object' &&
+          typeof it.id === 'string' &&
+          Boolean(it.id.trim()) &&
+          typeof it.name === 'string' &&
+          Boolean(it.name.trim()),
+      )
+      .slice(0, 50)
+      .map((it) => ({
+        id: String(it.id).slice(0, 160),
+        brand: String(it.brand || '').slice(0, 80),
+        article: String(it.article || '').slice(0, 80),
+        name: String(it.name).slice(0, 200),
+        quantity: Math.min(99, Math.max(1, Math.floor(Number(it.quantity) || 1))),
+        imageSrc: safeCustomImageSrc(it.imageSrc),
+        ...(typeof it.tecdocId === 'string' && /^\d{1,12}$/.test(it.tecdocId)
+          ? { tecdocId: it.tecdocId }
+          : {}),
+      }));
+    if (!items.length) continue;
+    out.push({
+      id: rec.id.slice(0, 80),
+      createdAt:
+        typeof rec.createdAt === 'number' && Number.isFinite(rec.createdAt) && rec.createdAt > 0
+          ? Math.floor(rec.createdAt)
+          : Date.now(),
+      ...(typeof rec.carLabel === 'string' && rec.carLabel.trim()
+        ? { carLabel: rec.carLabel.slice(0, 180) }
+        : {}),
+      deliveryMethod: rec.deliveryMethod === 'delivery' ? 'delivery' : 'pickup',
+      ...(typeof rec.customerName === 'string' && rec.customerName.trim()
+        ? { customerName: rec.customerName.slice(0, 100) }
+        : {}),
+      ...(typeof rec.customerPhone === 'string' && rec.customerPhone.trim()
+        ? { customerPhone: rec.customerPhone.slice(0, 40) }
+        : {}),
+      ...(typeof rec.comment === 'string' && rec.comment.trim()
+        ? { comment: rec.comment.slice(0, 400) }
+        : {}),
+      items,
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
 }
 
 export function getModelYears(models: CarModel[], currentYear = new Date().getFullYear()): number[] {

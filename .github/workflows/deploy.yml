@@ -16,6 +16,8 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - run: npx --yes pnpm@9 audit --prod --audit-level=high
+        continue-on-error: true
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

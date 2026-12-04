@@ -1,4 +1,6 @@
-import { readVerifiedSession } from './auth.mjs';
+import { readVerifiedSessionAsync } from './auth.mjs';
+import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
+import { mediaUrl } from './tecdoc.mjs';
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -6,21 +8,28 @@ function json(data, status = 200) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
+      ...API_SECURITY_HEADERS,
     },
   });
+}
+
+function safeModelPath(value) {
+  if (typeof value !== 'string' || value.length > 200 || value.includes('..') || /[\x00-\x1f]/.test(value)) {
+    return null;
+  }
+  return value.startsWith('/tecdoc/model/') ? value : null;
 }
 
 function sanitizeGarage(raw) {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((item) => item && typeof item === 'object' && typeof item.brand === 'string' && typeof item.modelPath === 'string')
+    .filter((item) => item && typeof item === 'object' && typeof item.brand === 'string' && safeModelPath(item.modelPath))
     .slice(0, 4)
     .map((item) => ({
       id: String(item.id || '').slice(0, 220),
       brand: String(item.brand).slice(0, 80),
       modelName: String(item.modelName || '').slice(0, 120),
-      modelPath: String(item.modelPath).slice(0, 200),
+      modelPath: safeModelPath(item.modelPath),
       year: typeof item.year === 'string' && /^\d{4}$/.test(item.year) ? item.year : '',
       ...(typeof item.variantId === 'string' && /^\d+$/.test(item.variantId) && typeof item.variantName === 'string'
         ? { variantId: item.variantId.slice(0, 20), variantName: item.variantName.slice(0, 160) }
@@ -48,10 +57,7 @@ function sanitizeCart(raw) {
           article: String(c.article || '').slice(0, 80),
           brand: String(c.brand || '').slice(0, 80),
           name: String(c.name).slice(0, 200),
-          imageSrc:
-            typeof c.imageSrc === 'string' && c.imageSrc.startsWith('https://')
-              ? c.imageSrc.slice(0, 400)
-              : null,
+          imageSrc: mediaUrl(c.imageSrc),
           ...(typeof c.tecdocId === 'string' && /^\d{1,12}$/.test(c.tecdocId)
             ? { tecdocId: c.tecdocId }
             : {}),
@@ -69,9 +75,9 @@ function sanitizeOrders(raw) {
   if (!Array.isArray(raw)) return [];
   const out = [];
   for (const entry of raw) {
-    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !Array.isArray(entry.items)) continue;
+    if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || !entry.id.trim() || !Array.isArray(entry.items)) continue;
     const items = entry.items
-      .filter((it) => it && typeof it === 'object' && typeof it.id === 'string' && typeof it.name === 'string')
+      .filter((it) => it && typeof it === 'object' && typeof it.id === 'string' && typeof it.name === 'string' && it.name.trim())
       .slice(0, 50)
       .map((it) => ({
         id: String(it.id).slice(0, 160),
@@ -79,13 +85,16 @@ function sanitizeOrders(raw) {
         article: String(it.article || '').slice(0, 80),
         name: String(it.name).slice(0, 200),
         quantity: Math.min(99, Math.max(1, Math.floor(Number(it.quantity) || 1))),
-        imageSrc: typeof it.imageSrc === 'string' && it.imageSrc.startsWith('https://') ? it.imageSrc.slice(0, 400) : null,
+        imageSrc: mediaUrl(it.imageSrc),
         ...(typeof it.tecdocId === 'string' && /^\d{1,12}$/.test(it.tecdocId) ? { tecdocId: it.tecdocId } : {}),
       }));
     if (!items.length) continue;
     out.push({
       id: entry.id.slice(0, 80),
-      createdAt: typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt) ? entry.createdAt : Date.now(),
+      createdAt:
+        typeof entry.createdAt === 'number' && Number.isFinite(entry.createdAt) && entry.createdAt > 0
+          ? Math.floor(entry.createdAt)
+          : Date.now(),
       ...(typeof entry.carLabel === 'string' && entry.carLabel.trim() ? { carLabel: entry.carLabel.slice(0, 180) } : {}),
       deliveryMethod: entry.deliveryMethod === 'delivery' ? 'delivery' : 'pickup',
       ...(typeof entry.customerName === 'string' && entry.customerName.trim() ? { customerName: entry.customerName.slice(0, 100) } : {}),
@@ -113,11 +122,7 @@ export function createProfileService({
       return json({ error: 'Method not allowed' }, 405);
     }
 
-    const origin = request.headers.get('origin');
-    if (
-      request.headers.get('sec-fetch-site') === 'cross-site' ||
-      (origin && origin !== new URL(request.url).origin)
-    ) {
+    if (isCrossSiteRequest(request)) {
       return json({ error: 'Cross-site request forbidden' }, 403);
     }
 
@@ -125,7 +130,13 @@ export function createProfileService({
       return json({ enabled: false, authenticated: false, garage: [], cart: [], orders: [] }, 200);
     }
 
-    const session = readVerifiedSession(request, { clientSecret, sessionSecret });
+    const session = await readVerifiedSessionAsync(request, {
+      clientSecret,
+      sessionSecret,
+      kvUrl: cleanUrl,
+      kvToken,
+      fetchImpl,
+    });
     if (!session || !session.sub) {
       return json({ enabled: true, authenticated: false, error: 'Unauthorized' }, 401);
     }
@@ -136,6 +147,7 @@ export function createProfileService({
       try {
         const res = await fetchImpl(`${cleanUrl}/get/${encodeURIComponent(key)}`, {
           headers: { Authorization: `Bearer ${kvToken}` },
+          signal: AbortSignal.timeout(5000),
         });
         if (!res.ok) {
           return json({ enabled: true, authenticated: true, garage: [], cart: [], orders: [] }, 200);
@@ -164,10 +176,13 @@ export function createProfileService({
         return json({ error: 'Payload too large' }, 413);
       }
       const parsed = JSON.parse(rawText);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return json({ error: 'Invalid JSON payload' }, 400);
+      }
       const record = {
-        garage: sanitizeGarage(parsed?.garage),
-        cart: sanitizeCart(parsed?.cart),
-        orders: sanitizeOrders(parsed?.orders),
+        garage: sanitizeGarage(parsed.garage),
+        cart: sanitizeCart(parsed.cart),
+        orders: sanitizeOrders(parsed.orders),
         updatedAt: Date.now(),
       };
       const saveRes = await fetchImpl(`${cleanUrl}/set/${encodeURIComponent(key)}`, {
@@ -177,6 +192,7 @@ export function createProfileService({
           'Content-Type': 'application/json; charset=utf-8',
         },
         body: JSON.stringify(record),
+        signal: AbortSignal.timeout(5000),
       });
       if (!saveRes.ok) {
         return json({ error: 'Storage write failed' }, 502);

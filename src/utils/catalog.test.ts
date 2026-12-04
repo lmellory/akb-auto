@@ -9,6 +9,7 @@ import {
   modelMatchesYear,
   normalizeCartItems,
   normalizeGarageList,
+  normalizeOrderHistory,
 } from './catalogFilter';
 import type { EnrichedProduct, RawProduct } from '../types/akb';
 
@@ -245,4 +246,27 @@ test('invalid pagination sizes never produce empty or infinite pages', () => {
   assert.equal(result.pageSize,24);
   assert.ok(Number.isFinite(result.pages));
   assert.equal(result.items.length,enriched.length);
+});
+
+test('normalizeOrderHistory discards malformed records and untrusted imageSrc URLs', () => {
+  const out = normalizeOrderHistory([
+    null,
+    { id: 'broken-no-items' },
+    { id: 'empty-items', items: [] },
+    {
+      id: 'ok-1',
+      createdAt: -5,
+      deliveryMethod: 'delivery',
+      items: [
+        { id: 'tecdoc:1', name: 'Filter', quantity: 999, imageSrc: 'https://evil.test/x.png' },
+        { id: 'tecdoc:2', name: 'Pad', quantity: 2, imageSrc: 'https://cdn.tecdoc.site/parts/pad.webp' },
+      ],
+    },
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].items.length, 2);
+  assert.equal(out[0].items[0].quantity, 99);
+  assert.equal(out[0].items[0].imageSrc, null);
+  assert.equal(out[0].items[1].imageSrc, 'https://cdn.tecdoc.site/parts/pad.webp');
+  assert.ok(out[0].createdAt > 0);
 });

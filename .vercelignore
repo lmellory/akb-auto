@@ -2,7 +2,13 @@ node_modules
 dist
 .git
 .vercel
+.aistudio
+.github
+content
 qa
+tests
+start-local.py
+*.py
 *.zip
 
 .env*

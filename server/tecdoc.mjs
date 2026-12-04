@@ -1,3 +1,6 @@
+import crypto from 'node:crypto';
+import { API_SECURITY_HEADERS, isCrossSiteRequest } from './security.mjs';
+
 const UPSTREAM = 'https://tecdoc.site/api/v2/';
 const TYPES = ['PC', 'CV', 'Motorcycle'];
 const MEDIA_KEYS = new Set(['MFA_IMAGE','MS_IMAGE','IMAGE','IMAGES','AM_IMAGES','SUP_LOGO_NAME','COUNTRY_FLAG','PDF','AM_PDF','image_url']);
@@ -60,14 +63,49 @@ function upstreamUrl(query) {
   return UPSTREAM + spec[0] + (op === 'part' ? '/' + query.get('id') : '') + '?' + params;
 }
 
-export function createTecdocService({ apiKey, fetchImpl = fetch, now = Date.now, limit = 45 } = {}) {
+async function exceedsRedisRateLimit({ ip, bucket, limit, globalLimit, kvUrl, kvToken, rateSalt, fetchImpl }) {
+  const cleanUrl = String(kvUrl || '').replace(/\/+$/, '');
+  if (!cleanUrl || !kvToken) return false;
+  const ipHash = crypto
+    .createHash('sha256')
+    .update(`${rateSalt}|${ip}`)
+    .digest('hex')
+    .slice(0, 20);
+  const ipKey = `akb:rl:tecdoc:${bucket}:ip:${ipHash}`;
+  const globalKey = `akb:rl:tecdoc:${bucket}:global`;
+  try {
+    const res = await fetchImpl(`${cleanUrl}/pipeline`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${kvToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify([
+        ['INCR', ipKey],
+        ['EXPIRE', ipKey, '65'],
+        ['INCR', globalKey],
+        ['EXPIRE', globalKey, '65'],
+      ]),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) return false;
+    const rows = await res.json().catch(() => null);
+    if (!Array.isArray(rows) || rows.length < 4) return false;
+    const ipCount = Number(rows[0]?.result || 0);
+    const glCount = Number(rows[2]?.result || 0);
+    return ipCount > limit || glCount > globalLimit;
+  } catch {
+    return false;
+  }
+}
+
+export function createTecdocService({ apiKey, kvUrl = '', kvToken = '', rateSalt = 'tecdoc', fetchImpl = fetch, now = Date.now, limit = 45, globalLimit = 240 } = {}) {
   const cache = new Map(), pending = new Map(), clients = new Map();
   let globalWindow = 0, globalCount = 0;
-  const json = (body, status = 200, cached = false) => Response.json(body, {status, headers:{'Cache-Control': cached ? 'public, max-age=60, s-maxage=600, stale-while-revalidate=60' : 'no-store', 'X-Content-Type-Options':'nosniff', ...(status === 429 ? {'Retry-After':'60'} : {})}});
+  const json = (body, status = 200, cached = false) => Response.json(body, {status, headers:{'Cache-Control': cached ? 'public, max-age=60, s-maxage=600, stale-while-revalidate=60' : 'no-store', ...API_SECURITY_HEADERS, ...(status === 429 ? {'Retry-After':'60'} : {})}});
   return async (request, {ip = 'unknown'} = {}) => {
     if (request.method !== 'GET') return json({error:'Разрешены только GET-запросы.'},405);
-    const origin = request.headers.get('origin');
-    if (request.headers.get('sec-fetch-site') === 'cross-site' || (origin && origin !== new URL(request.url).origin)) return json({error:'Доступ с другого сайта запрещён.'},403);
+    if (isCrossSiteRequest(request)) return json({error:'Доступ с другого сайта запрещён.'},403);
     let url;
     const query = new URL(request.url).searchParams;
     try { url = upstreamUrl(query); } catch { return json({error:'Некорректные параметры запроса.'},400); }
@@ -82,6 +120,9 @@ export function createTecdocService({ apiKey, fetchImpl = fetch, now = Date.now,
     if (++client.count > limit || ++globalCount > 200) return json({error:'Слишком много запросов. Повторите через минуту.'},429);
     clients.set(ip, client);
     if (clients.size > 1000) clients.delete(clients.keys().next().value);
+    if (await exceedsRedisRateLimit({ ip, bucket, limit, globalLimit, kvUrl, kvToken, rateSalt, fetchImpl })) {
+      return json({error:'Слишком много запросов. Повторите через минуту.'},429);
+    }
     if (!pending.has(cacheKey)) pending.set(cacheKey, (async () => {
       try {
         const result = await fetchImpl(url,{headers:{'X-API-KEY':apiKey,Accept:'application/json'},signal:AbortSignal.timeout(15000),redirect:'error'});

@@ -17,8 +17,9 @@ self.addEventListener('fetch',event=>{
  const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==self.location.origin||url.pathname.startsWith(BASE+'api/'))return;
  if(request.mode==='navigate'){
   event.respondWith(fetch(request).catch(async()=>{
-   const key=decodeURIComponent(url.pathname.slice(BASE.length-1)).replace(/\\/index\\.html$/,'').replace(/\\/+$/,'');
-   if(LEGACY[key])return Response.redirect(new URL(BASE+LEGACY[key],url.origin),302);
+   let key='';
+   try{key=decodeURIComponent(url.pathname.slice(BASE.length-1)).replace(/\\/index\\.html$/,'').replace(/\\/+$/,'');}catch{key='';}
+   if(key && LEGACY[key])return Response.redirect(new URL(BASE+LEGACY[key],url.origin),302);
    return (await caches.match(BASE+'index.html'))||Response.error();
   }));return;
  }

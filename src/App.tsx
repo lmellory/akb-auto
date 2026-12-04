@@ -19,6 +19,7 @@ import {
   filterCatalogProducts,
   normalizeCartItems,
   normalizeGarageList,
+  normalizeOrderHistory,
 } from './utils/catalogFilter';
 import { Header, type ActiveRoute } from './components/Header';
 import { Footer } from './components/Footer';
@@ -42,6 +43,7 @@ import { CompareBarAndModal } from './components/CompareBarAndModal';
 const CART_STORAGE_KEY = 'akb_redesign_cart_v1';
 const GARAGE_STORAGE_KEY = 'akb_redesign_garage_v1';
 const ORDERS_STORAGE_KEY = 'akb_redesign_orders_v1';
+const OWNER_STORAGE_KEY = 'akb_active_owner_v1';
 
 interface ParsedRoute {
   view: ActiveRoute;
@@ -142,6 +144,17 @@ export default function App() {
       setAuthUser(null);
       setCloudSyncEnabled(false);
       cloudSyncedUserRef.current = null;
+      setCart([]);
+      setGarage([]);
+      setOrders([]);
+      try {
+        localStorage.removeItem(CART_STORAGE_KEY);
+        localStorage.removeItem(GARAGE_STORAGE_KEY);
+        localStorage.removeItem(ORDERS_STORAGE_KEY);
+        localStorage.removeItem(OWNER_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
     }
   }, []);
 
@@ -170,9 +183,7 @@ export default function App() {
       }
       try {
         const rawOrders = JSON.parse(localStorage.getItem(ORDERS_STORAGE_KEY) || '[]');
-        if (Array.isArray(rawOrders)) {
-          setOrders(rawOrders.slice(0, 20));
-        }
+        setOrders(normalizeOrderHistory(rawOrders));
       } catch {
         setOrders([]);
       }
@@ -232,12 +243,37 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
-  // Hydrate and merge cloud profile (garage & cart) when signed in with Google
+  // Clear orphaned account-owned PII if a previous signed-in session expired
+  useEffect(() => {
+    if (authLoading || authUser) return;
+    try {
+      if (localStorage.getItem(OWNER_STORAGE_KEY)) {
+        setCart([]);
+        setGarage([]);
+        setOrders([]);
+        localStorage.removeItem(CART_STORAGE_KEY);
+        localStorage.removeItem(GARAGE_STORAGE_KEY);
+        localStorage.removeItem(ORDERS_STORAGE_KEY);
+        localStorage.removeItem(OWNER_STORAGE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [authLoading, authUser]);
+
+  // Hydrate and merge cloud profile (garage, cart & orders) when signed in with Google
   useEffect(() => {
     if (!dataset || !authUser?.sub) return;
     if (cloudSyncedUserRef.current === authUser.sub) return;
     let active = true;
     const validIds = new Set(dataset.products.map((p) => p.id));
+    let sameOrGuest = true;
+    try {
+      const prevOwner = localStorage.getItem(OWNER_STORAGE_KEY);
+      sameOrGuest = !prevOwner || prevOwner === authUser.sub;
+    } catch {
+      sameOrGuest = true;
+    }
 
     fetch('/api/profile', { credentials: 'same-origin' })
       .then(async (res) => {
@@ -250,21 +286,37 @@ export default function App() {
           return;
         }
         cloudSyncedUserRef.current = authUser.sub;
-        setCloudSyncEnabled(true);
-        if (Array.isArray(data.garage) && data.garage.length > 0) {
-          setGarage((prev) => normalizeGarageList([...prev, ...data.garage], dataset.cars));
+        try {
+          localStorage.setItem(OWNER_STORAGE_KEY, authUser.sub);
+        } catch {
+          // ignore
         }
-        if (Array.isArray(data.cart) && data.cart.length > 0) {
+        setCloudSyncEnabled(true);
+        const cloudGarage = Array.isArray(data.garage) ? data.garage : [];
+        const cloudCart = Array.isArray(data.cart) ? data.cart : [];
+        const cloudOrders = normalizeOrderHistory(data.orders);
+
+        if (!sameOrGuest) {
+          setGarage(normalizeGarageList(cloudGarage, dataset.cars));
+          setCart(normalizeCartItems(cloudCart, validIds));
+          setOrders(cloudOrders);
+          return;
+        }
+
+        if (cloudGarage.length > 0) {
+          setGarage((prev) => normalizeGarageList([...prev, ...cloudGarage], dataset.cars));
+        }
+        if (cloudCart.length > 0) {
           setCart((prev) => {
             const seen = new Set(prev.map((i) => i.id));
-            const merged = [...prev, ...data.cart.filter((i: CartItem) => !seen.has(i.id))];
+            const merged = [...prev, ...cloudCart.filter((i: CartItem) => !seen.has(i.id))];
             return normalizeCartItems(merged, validIds);
           });
         }
-        if (Array.isArray(data.orders) && data.orders.length > 0) {
+        if (cloudOrders.length > 0) {
           setOrders((prev) => {
             const seen = new Set(prev.map((o) => o.id));
-            return [...prev, ...data.orders.filter((o: OrderHistoryEntry) => !seen.has(o.id))]
+            return [...prev, ...cloudOrders.filter((o: OrderHistoryEntry) => !seen.has(o.id))]
               .sort((a, b) => b.createdAt - a.createdAt)
               .slice(0, 20);
           });

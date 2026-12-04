@@ -158,6 +158,7 @@ function CartOrderFlow({
                   <img
                     src={product.imageSrc}
                     alt={product.displayTitle}
+                    referrerPolicy="no-referrer"
                     className="w-full h-full object-contain"
                   />
                 ) : (
@@ -273,6 +274,7 @@ function CartOrderFlow({
             <input
               id={compact ? 'drawer-name' : 'cart-name'}
               type="text"
+              maxLength={100}
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
               placeholder="Александр"
@@ -290,6 +292,7 @@ function CartOrderFlow({
             <input
               id={compact ? 'drawer-phone' : 'cart-phone'}
               type="tel"
+              maxLength={40}
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
               placeholder="+373 (777) 00-000"
@@ -337,6 +340,7 @@ function CartOrderFlow({
             <textarea
               id={compact ? 'drawer-comment' : 'cart-comment'}
               rows={2}
+              maxLength={400}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
               placeholder="Например, нужен подбор полярности или доставка после 15:00"
